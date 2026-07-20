@@ -1,0 +1,13 @@
+{
+  "name": "backend",
+  "version": "0.3.9",
+  "type": "module",
+  "types": "src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@caido/sdk-backend": "0.57.1",
+    "@types/node": "22.20.1"
+  }
+}

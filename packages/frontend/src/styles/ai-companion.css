@@ -1,0 +1,125 @@
+/*
+ * AI Companion dark theme tokens. Imported by `index.ts` and scoped via the
+ * `postcss-prefixwrap` plugin in `caido.config.ts` so they only apply inside
+ * the plugin root element.
+ */
+:root[data-plugin-id="caido-ai-companion"],
+#plugin--caido-ai-companion {
+  --ai-bg: #0d1117;
+  --ai-surface: #161b22;
+  --ai-surface-deep: #0c1117;
+  --ai-border: #30363d;
+  --ai-text: #e6edf3;
+  --ai-muted: #8b949e;
+  --ai-accent: #58a6ff;
+  --ai-accent-soft: rgba(56, 139, 253, 0.16);
+  --ai-success: #2ea043;
+  --ai-danger: #f85149;
+  --ai-warning: #d29922;
+  --ai-radius: 8px;
+  color-scheme: dark;
+}
+
+#plugin--caido-ai-companion {
+  display: flex;
+  flex-direction: column;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial,
+    sans-serif;
+}
+
+#plugin--caido-ai-companion button,
+#plugin--caido-ai-companion input,
+#plugin--caido-ai-companion select,
+#plugin--caido-ai-companion textarea {
+  font: inherit;
+}
+
+#plugin--caido-ai-companion a {
+  color: var(--ai-accent);
+}
+
+#plugin--caido-ai-companion .ai-companion-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+}
+
+#plugin--caido-ai-companion .ai-companion-modal {
+  background: var(--ai-surface);
+  color: var(--ai-text);
+  border: 1px solid var(--ai-border);
+  border-radius: var(--ai-radius);
+  padding: 18px;
+  min-width: 320px;
+  max-width: 480px;
+}
+
+#plugin--caido-ai-companion .ai-companion-modal.danger {
+  border-color: var(--ai-danger);
+}
+
+#plugin--caido-ai-companion .ai-companion-modal-title {
+  margin: 0 0 6px;
+  font-size: 1rem;
+}
+
+#plugin--caido-ai-companion .ai-companion-modal-body {
+  color: var(--ai-muted);
+  font-size: 0.85rem;
+  white-space: pre-wrap;
+  margin: 0 0 12px;
+}
+
+#plugin--caido-ai-companion .ai-companion-modal-input-label {
+  display: block;
+  font-size: 0.75rem;
+  margin: 6px 0 2px;
+  color: var(--ai-muted);
+}
+
+#plugin--caido-ai-companion .ai-companion-modal-input {
+  width: 100%;
+  background: var(--ai-surface-deep);
+  color: var(--ai-text);
+  border: 1px solid var(--ai-border);
+  border-radius: 6px;
+  padding: 6px;
+}
+
+#plugin--caido-ai-companion .ai-companion-modal-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+#plugin--caido-ai-companion .ai-companion-button {
+  background: var(--ai-surface);
+  border: 1px solid var(--ai-border);
+  color: var(--ai-text);
+  border-radius: 6px;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+
+#plugin--caido-ai-companion .ai-companion-button.primary {
+  background: var(--ai-success);
+  border-color: rgba(46, 160, 67, 0.6);
+}
+
+#plugin--caido-ai-companion .ai-companion-button.danger {
+  background: var(--ai-danger);
+  border-color: var(--ai-danger);
+}
+
+#plugin--caido-ai-companion .ai-companion-button.secondary {
+  background: transparent;
+}
+
+#plugin--caido-ai-companion .ai-companion-button[disabled] {
+  cursor: not-allowed;
+  opacity: 0.5;
+}

@@ -1,0 +1,18 @@
+{
+  "name": "frontend",
+  "version": "0.3.9",
+  "type": "module",
+  "scripts": {
+    "typecheck": "vue-tsc --noEmit"
+  },
+  "dependencies": {
+    "vue": "3.5.39"
+  },
+  "devDependencies": {
+    "@caido/sdk-backend": "0.57.1",
+    "@caido/sdk-frontend": "0.57.1",
+    "@types/node": "22.20.1",
+    "backend": "workspace:*",
+    "vue-tsc": "3.3.7"
+  }
+}

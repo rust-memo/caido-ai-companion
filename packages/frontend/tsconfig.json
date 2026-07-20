@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "rootDir": "src",
+    "jsx": "preserve",
+    "types": ["@caido/sdk-backend", "@caido/sdk-frontend", "node"]
+  },
+  "include": ["src/**/*.ts", "src/**/*.vue"]
+}
