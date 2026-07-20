@@ -9,7 +9,7 @@ export default defineConfig({
   name: "AI Companion",
   description:
     "AI Companion for Caido. Send selected traffic to Ollama, Codex, Qwen Code, or OpenClaude with redaction and structured analysis.",
-  version: "0.4.3",
+  version: "0.5.0",
   author: {
     name: "rust-memo",
     email: "rust-memo@users.noreply.github.com",

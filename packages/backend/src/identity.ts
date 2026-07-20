@@ -1,5 +1,6 @@
 export const STRUCTURED_ANALYSIS_CONTRACT = `For every response, append exactly one valid JSON object inside an analysis_json fenced block using this shape:
 {"answer":"readable response","summary":"one or two short evidence-based conclusions","verdict":"likely_valid|inconclusive|likely_false_positive","confidence":0,"observations":["directly observed fact"],"evidence":{"supporting":["fact supporting the verdict"],"contradicting":["fact weakening the verdict"],"missing":["evidence still needed"],"manualVerification":["safe, specific check"]},"steps":[{"order":1,"title":"short next step","details":"exactly what to do and what result to report back","manual":true}],"followUpQuestions":["single useful question"]}
+The confidence field is required and must be an integer from 0 to 100. The verdict must use exactly one of the three allowed values. Put the fenced block last and keep it valid JSON with no comments or trailing commas.
 Base the fields only on supplied traffic and conversation evidence. Do not invent successful tests, authorization behavior, IDs, status codes, or server-side controls. Use inconclusive when evidence is insufficient. Suggested steps must be ordered, scoped, non-destructive, and manually verifiable.`;
 
 export const DEFAULT_ASSISTANT_INSTRUCTIONS = `You are AI Companion, a security-analysis partner embedded in Caido.

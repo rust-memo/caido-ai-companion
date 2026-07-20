@@ -92,6 +92,7 @@ export type OutboundPreview = {
   estimatedBytes: number;
   provider: ProviderId;
   cloudOnly: boolean;
+  brainSkill?: BrainSkillSummary & { instructionBytes: number };
   previewToken?: string;
 };
 
@@ -114,6 +115,7 @@ export type ChatMessage = {
     redactionSummary?: RedactionSummary;
     actionId?: string;
     finding?: AnalysisResult;
+    brainSkill?: BrainSkillSummary;
     language?: Language;
   };
 };
@@ -131,6 +133,7 @@ export type AnalysisResult = {
   taskMode: TaskMode;
   verdict: Verdict;
   confidence: number;
+  source?: "structured" | "markdown" | "fallback";
   summary: string;
   explanation: string;
   evidence: AnalysisEvidence;
@@ -143,6 +146,25 @@ export type AnalysisResult = {
   }>;
   followUpQuestions?: string[];
   raw?: string;
+};
+
+export type BrainSkillSummary = {
+  id: string;
+  name: string;
+  description: string;
+  category: string;
+};
+
+export type BrainSkillDetail = BrainSkillSummary & {
+  instructions: string;
+  instructionBytes: number;
+};
+
+export type BrainCatalog = {
+  available: boolean;
+  root: string;
+  skills: BrainSkillSummary[];
+  reason?: string;
 };
 
 export type ProviderModelOption = {
@@ -300,6 +322,7 @@ export type CompanionSettings = {
   claudeExecutable: string;
   claudeModel: string;
   claudeTimeoutSeconds: number;
+  claudeBrainPath: string;
   assistantInstructions: string;
 };
 
@@ -338,6 +361,7 @@ export type SendMessageInput = {
   timeoutSeconds?: number;
   previewToken?: string;
   previewConfirmed?: boolean;
+  brainSkillId?: string;
 };
 
 export type PreviewOutboundInput = {
@@ -345,6 +369,7 @@ export type PreviewOutboundInput = {
   sessionId: string;
   text: string;
   attachments?: AttachmentInput[];
+  brainSkillId?: string;
 };
 
 export type TestProviderInput = {

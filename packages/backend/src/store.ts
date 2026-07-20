@@ -27,6 +27,7 @@ import type {
 const QWEN_EXECUTABLE = "/home/adminsec/.nvm/versions/node/v22.23.1/bin/qwen";
 const OPENCLAUDE_EXECUTABLE =
   "/home/adminsec/.nvm/versions/node/v22.23.1/bin/openclaude";
+const CLAUDE_BRAIN_PATH = "/home/adminsec/Downloads/addon/123/ClaudeBrain";
 
 export const DEFAULT_SETTINGS: CompanionSettings = {
   defaultProvider: "OLLAMA",
@@ -54,6 +55,7 @@ export const DEFAULT_SETTINGS: CompanionSettings = {
   claudeExecutable: OPENCLAUDE_EXECUTABLE,
   claudeModel: "MiniMaxAI/MiniMax-M2.7",
   claudeTimeoutSeconds: 300,
+  claudeBrainPath: CLAUDE_BRAIN_PATH,
   assistantInstructions: DEFAULT_ASSISTANT_INSTRUCTIONS,
 };
 
@@ -842,6 +844,8 @@ function normalizeSettings(value: CompanionSettings): CompanionSettings {
     ),
     claudeModel: clampString(value.claudeModel, 0, 200),
     claudeTimeoutSeconds: clamp(value.claudeTimeoutSeconds, 60, 1800),
+    claudeBrainPath:
+      clampString(value.claudeBrainPath, 1, 1_000) || CLAUDE_BRAIN_PATH,
     assistantInstructions:
       clampString(value.assistantInstructions, 1, 32_000) ||
       DEFAULT_ASSISTANT_INSTRUCTIONS,

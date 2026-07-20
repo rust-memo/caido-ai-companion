@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.5.0] — 2026-07-20
+
+- Parse assessments from `analysis_json`, ordinary JSON fences, embedded or
+  nested JSON, and labeled Markdown provider responses.
+- Preserve real verdict and confidence values across provider variations and
+  reparse stored fallback results when a session is opened.
+- Add a searchable ClaudeBrain tab with playbook previews, connection health,
+  Auto Router, and one-click Chat activation.
+- Inject only the resolved playbook into Ollama, Codex, Qwen, or OpenClaude
+  with explicit Caido-safe constraints and no automatic hook execution.
+- Surface the active playbook in outbound previews, response badges, and audit
+  events.
+
 ## [0.4.3] — 2026-07-20
 
 - Give the Analysis results workspace its own reliable scroll viewport while

@@ -236,6 +236,17 @@
         </p>
       </fieldset>
       <fieldset class="assistant-role">
+        <legend>ClaudeBrain</legend>
+        <label>
+          Framework path
+          <input v-model="form.claudeBrainPath" type="text" />
+        </label>
+        <p class="dim">
+          Playbooks are discovered from this local folder and loaded only when
+          Auto Router or a selected Brain playbook is active.
+        </p>
+      </fieldset>
+      <fieldset class="assistant-role">
         <legend>Assistant identity</legend>
         <label>
           Persistent role and analysis instructions
@@ -383,6 +394,7 @@ function defaultForm(): CompanionSettings {
       "/home/adminsec/.nvm/versions/node/v22.23.1/bin/openclaude",
     claudeModel: "MiniMaxAI/MiniMax-M2.7",
     claudeTimeoutSeconds: 300,
+    claudeBrainPath: "/home/adminsec/Downloads/addon/123/ClaudeBrain",
     assistantInstructions: "AI Companion security-analysis assistant",
   };
 }

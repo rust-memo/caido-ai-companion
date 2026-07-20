@@ -12,6 +12,22 @@
           </option>
         </select>
         <select
+          :value="brainSkillId"
+          class="chat-select brain-select"
+          title="ClaudeBrain playbook"
+          @change="brainSelectionChanged"
+        >
+          <option value="AUTO">Brain · Auto Router</option>
+          <option value="NONE">Brain · Off</option>
+          <option
+            v-for="skill in brainCatalog?.skills ?? []"
+            :key="skill.id"
+            :value="skill.id"
+          >
+            Brain · {{ skill.name }}
+          </option>
+        </select>
+        <select
           v-model="provider"
           class="chat-select"
           @change="providerChanged"
@@ -100,6 +116,11 @@
               <span class="redaction-icon">✓</span>
               <strong>Redaction preview</strong>
             </div>
+            <p v-if="outboundPreview.brainSkill" class="brain-preview">
+              ClaudeBrain · {{ outboundPreview.brainSkill.name }} ·
+              {{ formatBytes(outboundPreview.brainSkill.instructionBytes) }}
+              playbook context
+            </p>
             <pre>{{ outboundPreview.promptRedacted }}</pre>
             <ul v-if="outboundPreview.attachments.length > 0">
               <li
@@ -185,6 +206,9 @@
                 class="badge dim"
               >
                 {{ Math.round(m.metadata.durationMs / 100) / 10 }}s
+              </span>
+              <span v-if="m.metadata.brainSkill" class="badge brain-badge">
+                Brain · {{ m.metadata.brainSkill.name }}
               </span>
               <button
                 v-if="m.metadata.finding !== undefined"
@@ -276,17 +300,16 @@
               class="analysis-verdict"
               :class="verdictClass(latestAnalysis.verdict)"
             >
-              <div class="confidence-ring">
-                {{
-                  latestAnalysis.confidence > 0
-                    ? `${latestAnalysis.confidence}%`
-                    : "—"
-                }}
+              <div
+                class="confidence-ring"
+                :class="{ unscored: latestAnalysis.source === 'fallback' }"
+              >
+                {{ confidenceLabel(latestAnalysis) }}
               </div>
               <div class="verdict-copy">
                 <span class="analysis-eyebrow">ASSESSMENT</span>
                 <strong>{{ verdictLabel(latestAnalysis.verdict) }}</strong>
-                <span>Confidence</span>
+                <span>{{ assessmentSourceLabel(latestAnalysis.source) }}</span>
               </div>
               <p dir="auto">{{ latestAnalysis.summary }}</p>
             </div>
@@ -473,8 +496,10 @@
 
 <script setup lang="ts">
 import type {
+  AnalysisResult,
   Attachment,
   AttachmentInput,
+  BrainCatalog,
   ChatMessage,
   CompanionSettings,
   OutboundPreview,
@@ -496,14 +521,19 @@ const {
   sessionId = undefined,
   queuedContext = undefined,
   settingsRevision = 0,
+  brainSkillId = "AUTO",
 } = defineProps<{
   projectId: string;
   sessionId?: string;
   queuedContext?: QueuedCaidoContext;
   settingsRevision?: number;
+  brainSkillId?: string;
 }>();
 
-const emit = defineEmits<{ launch: [payload: { sessionId?: string }] }>();
+const emit = defineEmits<{
+  launch: [payload: { sessionId?: string }];
+  brainChange: [skillId: string];
+}>();
 
 const api = useAPI();
 const sdk = useSDK();
@@ -551,6 +581,7 @@ const activeSessionId = ref<string | undefined>(sessionId);
 const loadedSession = ref<SessionSummary | undefined>(undefined);
 const settings = ref<CompanionSettings | undefined>(undefined);
 const capabilities = ref<ProviderCapabilities | undefined>(undefined);
+const brainCatalog = ref<BrainCatalog | undefined>(undefined);
 const outboundPreview = ref<OutboundPreview | undefined>(undefined);
 const previewSignature = ref<string | undefined>(undefined);
 const notice = ref<string>("");
@@ -635,6 +666,22 @@ function verdictClass(verdict: Verdict): string {
   if (verdict === "likely_valid") return "valid";
   if (verdict === "likely_false_positive") return "false-positive";
   return "inconclusive";
+}
+
+function confidenceLabel(analysis: AnalysisResult): string {
+  return analysis.source === "fallback" ? "N/A" : `${analysis.confidence}%`;
+}
+
+function assessmentSourceLabel(source: AnalysisResult["source"]): string {
+  if (source === "fallback") return "Not scored · no verdict returned";
+  if (source === "markdown") return "Confidence · parsed from response";
+  return "Confidence · structured result";
+}
+
+function brainSelectionChanged(event: Event): void {
+  const target = event.target as HTMLSelectElement;
+  emit("brainChange", target.value);
+  invalidatePreview();
 }
 
 function openAnalysis(messageId: string): void {
@@ -818,6 +865,7 @@ Return a verdict with confidence, supporting and contradicting evidence, missing
 function outboundSignature(): string {
   return JSON.stringify({
     provider: provider.value,
+    brainSkillId,
     text: draft.value,
     attachments: attachments.value.map((entry) => [entry.id, entry.content]),
   });
@@ -829,6 +877,7 @@ async function previewOutbound(): Promise<void> {
     sessionId: activeSessionId.value ?? "new-session",
     text: draft.value,
     attachments: attachmentInputs(),
+    brainSkillId,
   });
   previewSignature.value = outboundSignature();
   notice.value = "Preview is current. Review it, then send when ready.";
@@ -895,6 +944,7 @@ async function sendMessage(): Promise<void> {
       model: model.value.length > 0 ? model.value : undefined,
       previewToken,
       previewConfirmed,
+      brainSkillId,
     });
     await loadSession(current.id);
     draft.value = "";
@@ -1014,7 +1064,10 @@ watch(
 
 async function applySavedDefaults(): Promise<void> {
   settings.value = await api.getSettings();
-  capabilities.value = await api.listCapabilities().catch(() => undefined);
+  [capabilities.value, brainCatalog.value] = await Promise.all([
+    api.listCapabilities().catch(() => undefined),
+    api.listBrainCatalog().catch(() => undefined),
+  ]);
   provider.value = settings.value.defaultProvider;
   model.value = providerDefaultModel(provider.value);
   invalidatePreview();
@@ -1026,7 +1079,10 @@ onMounted(async () => {
   settings.value = await api.getSettings();
   provider.value = settings.value.defaultProvider;
   model.value = providerDefaultModel(provider.value);
-  capabilities.value = await api.listCapabilities().catch(() => undefined);
+  [capabilities.value, brainCatalog.value] = await Promise.all([
+    api.listCapabilities().catch(() => undefined),
+    api.listBrainCatalog().catch(() => undefined),
+  ]);
   const discoveredModels = selectedHealth.value?.models ?? [];
   if (
     provider.value === "OLLAMA" &&
@@ -1096,6 +1152,10 @@ onUnmounted(() => {
 }
 .chat-select option:disabled {
   color: #69788a !important;
+}
+.brain-select {
+  max-width: 210px;
+  border-color: rgba(139, 92, 246, 0.58);
 }
 .chat-button:hover {
   border-color: #3e6798;
@@ -1237,6 +1297,11 @@ onUnmounted(() => {
   white-space: pre-wrap;
   word-break: break-all;
   margin: 4px 0;
+}
+.brain-preview {
+  margin: 6px 0;
+  color: #b69cff;
+  font-size: 0.7rem;
 }
 .chat-scroll {
   flex: 1;
@@ -1432,6 +1497,10 @@ onUnmounted(() => {
   border-radius: 50%;
   font-size: 0.72rem;
   font-weight: 700;
+}
+.confidence-ring.unscored {
+  border-color: #647386;
+  color: #93a2b3;
 }
 .analysis-matrix {
   overflow: hidden;
@@ -1784,6 +1853,11 @@ onUnmounted(() => {
 }
 .badge.dim {
   color: var(--ai-muted, #8b949e);
+}
+.brain-badge {
+  border: 1px solid rgba(139, 92, 246, 0.38);
+  background: rgba(139, 92, 246, 0.12);
+  color: #c7b6ff;
 }
 .chat-input {
   margin: 0 12px 12px;

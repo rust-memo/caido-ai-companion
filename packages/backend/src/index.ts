@@ -15,6 +15,12 @@ import { CodexAdapter } from "./adapters/codex";
 import { OllamaAdapter } from "./adapters/ollama";
 import { QwenAdapter } from "./adapters/qwen";
 import type { ProviderAdapter } from "./adapters/types";
+import { parseAnalysisOutput } from "./analysis";
+import {
+  listBrainSkills,
+  getBrainSkill as loadBrainSkill,
+  resolveBrainSkill,
+} from "./brain";
 import { Orchestrator } from "./orchestrator";
 import { Redactor } from "./redactor";
 import { CompanionStore, DEFAULT_SETTINGS } from "./store";
@@ -24,6 +30,8 @@ import type {
   ActionRequest,
   AuditEntry,
   AuditQuery,
+  BrainCatalog,
+  BrainSkillDetail,
   ChatMessage,
   CompanionSettings,
   CreateSessionInput,
@@ -187,11 +195,47 @@ const switchSessionProvider = async (
 const getSession = async (
   _sdk: SDK<API, BackendEvents>,
   sessionId: string,
-): Promise<SessionDetail | undefined> => store.getSessionDetail(sessionId);
+): Promise<SessionDetail | undefined> => {
+  const detail = await store.getSessionDetail(sessionId);
+  if (detail === undefined) return undefined;
+  return {
+    ...detail,
+    messages: detail.messages.map((message) => {
+      const finding = message.metadata?.finding;
+      if (finding?.raw === undefined || message.role !== "assistant")
+        return message;
+      const reparsed = parseAnalysisOutput(
+        finding.raw,
+        message.metadata?.taskMode ?? finding.taskMode,
+      ).analysis;
+      return reparsed === undefined
+        ? message
+        : {
+            ...message,
+            metadata: { ...message.metadata, finding: reparsed },
+          };
+    }),
+  };
+};
 
 const getSettings = async (
   _sdk: SDK<API, BackendEvents>,
 ): Promise<CompanionSettings> => store.getSettings();
+
+const listBrainCatalog = async (
+  _sdk: SDK<API, BackendEvents>,
+): Promise<BrainCatalog> => {
+  const settings = await store.getSettings();
+  return listBrainSkills(settings.claudeBrainPath);
+};
+
+const getBrainSkill = async (
+  _sdk: SDK<API, BackendEvents>,
+  id: string,
+): Promise<BrainSkillDetail | undefined> => {
+  const settings = await store.getSettings();
+  return loadBrainSkill(settings.claudeBrainPath, id);
+};
 
 const saveSettings = async (
   _sdk: SDK<API, BackendEvents>,
@@ -238,6 +282,7 @@ const sendMessage = async (
       provider: session.provider,
       mode: input.taskMode ?? session.taskMode,
       attachmentCount: input.attachments?.length ?? 0,
+      brainSkill: input.brainSkillId ?? "NONE",
     })
     .catch(() => undefined);
   try {
@@ -294,6 +339,16 @@ const previewOutbound = async (
     allowKeyNames: [],
   });
   const promptRedact = redactor.redactFreeText(input.text);
+  const brainSkill = await resolveBrainSkill(
+    settings.claudeBrainPath,
+    input.brainSkillId,
+    [
+      input.text,
+      ...(input.attachments ?? []).map((entry) => entry.raw.slice(0, 4_000)),
+    ]
+      .join("\n")
+      .slice(0, 64_000),
+  );
   const attachments = (input.attachments ?? []).map((entry) => {
     const redacted = redactor.redactHttpMessage(entry.raw);
     return {
@@ -306,6 +361,7 @@ const previewOutbound = async (
   });
   const totalBytes =
     Buffer.byteLength(promptRedact.value, "utf8") +
+    (brainSkill?.instructionBytes ?? 0) +
     attachments.reduce(
       (sum, attachment) =>
         sum + Buffer.byteLength(attachment.redactedRaw, "utf8"),
@@ -317,6 +373,16 @@ const previewOutbound = async (
     estimatedBytes: totalBytes,
     provider: input.provider,
     cloudOnly: isCloudProvider(input.provider),
+    brainSkill:
+      brainSkill === undefined
+        ? undefined
+        : {
+            id: brainSkill.id,
+            name: brainSkill.name,
+            description: brainSkill.description,
+            category: brainSkill.category,
+            instructionBytes: brainSkill.instructionBytes,
+          },
     previewToken:
       isCloudProvider(input.provider) && settings.requireCloudPreview
         ? issuePreviewToken(input)
@@ -568,6 +634,8 @@ export type API = DefineAPI<{
   switchSessionProvider: typeof switchSessionProvider;
   getSession: typeof getSession;
   getSettings: typeof getSettings;
+  listBrainCatalog: typeof listBrainCatalog;
+  getBrainSkill: typeof getBrainSkill;
   saveSettings: typeof saveSettings;
   sendMessage: typeof sendMessage;
   cancelTurn: typeof cancelTurn;
@@ -609,6 +677,8 @@ export async function init(sdk: SDK<API, BackendEvents>): Promise<void> {
   r("switchSessionProvider", switchSessionProvider);
   r("getSession", getSession);
   r("getSettings", getSettings);
+  r("listBrainCatalog", listBrainCatalog);
+  r("getBrainSkill", getBrainSkill);
   r("saveSettings", saveSettings);
   r("sendMessage", sendMessage);
   r("cancelTurn", cancelTurn);

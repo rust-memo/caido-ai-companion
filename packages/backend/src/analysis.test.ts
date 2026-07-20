@@ -10,7 +10,34 @@ describe("structured analysis output", () => {
     );
     expect(parsed.answer).toBe("Use the nonce result");
     expect(parsed.analysis?.verdict).toBe("inconclusive");
+    expect(parsed.analysis?.source).toBe("structured");
     expect(parsed.analysis?.steps?.[0]?.title).toBe("Replay");
+  });
+
+  it("accepts ordinary JSON fences, verdict aliases, and percentage strings", () => {
+    const parsed = parseAnalysisOutput(
+      'Review complete.\n```json\n{"answer":"Likely authorization gap","assessment":"true positive","confidence":"87%","supportingEvidence":["A second account received the object"],"nextSteps":["Repeat with a fresh object"]}\n```',
+      "FALSE_POSITIVE_CHECK",
+    );
+    expect(parsed.answer).toBe("Likely authorization gap");
+    expect(parsed.analysis?.verdict).toBe("likely_valid");
+    expect(parsed.analysis?.confidence).toBe(87);
+    expect(parsed.analysis?.evidence.supporting).toContain(
+      "A second account received the object",
+    );
+  });
+
+  it("extracts an explicit assessment from Markdown responses", () => {
+    const parsed = parseAnalysisOutput(
+      "## Assessment\nVerdict: likely false positive\nConfidence: 74%\n\n## Missing evidence\n- A response from another account",
+      "SECURITY_REVIEW",
+    );
+    expect(parsed.analysis?.source).toBe("markdown");
+    expect(parsed.analysis?.verdict).toBe("likely_false_positive");
+    expect(parsed.analysis?.confidence).toBe(74);
+    expect(parsed.analysis?.evidence.missing).toContain(
+      "A response from another account",
+    );
   });
 
   it("creates an honest side-panel fallback for an unstructured answer", () => {
@@ -21,6 +48,7 @@ describe("structured analysis output", () => {
     expect(parsed.answer).toContain("not sufficient");
     expect(parsed.analysis?.verdict).toBe("inconclusive");
     expect(parsed.analysis?.confidence).toBe(0);
+    expect(parsed.analysis?.source).toBe("fallback");
     expect(parsed.analysis?.steps?.[0]?.details).toContain("Replay");
     expect(parsed.analysis?.evidence.missing[0]).toContain(
       "structured verdict",

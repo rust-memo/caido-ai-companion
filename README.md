@@ -5,7 +5,7 @@ back-ends — a local **Ollama** instance, **Codex CLI**, **Qwen Code**, and
 **OpenClaude** — inside Caido's UI with strict redaction and single-flight
 turn management.
 
-> **Status:** 0.4.3 — preview. Use in a lab environment first; the web-clip
+> **Status:** 0.5.0 — preview. Use in a lab environment first; the web-clip
 > hardening is not a substitute for a properly scoped Caido workflow.
 
 ---
@@ -17,6 +17,8 @@ turn management.
 - **Discovered model pickers** instead of free-text model fields. Ollama reads
   `/api/tags`, Codex reads `codex debug models`, and Qwen/Claude read their
   user configuration with documented fallback aliases.
+- **ClaudeBrain playbook library** with searchable previews, explicit
+  activation, and deterministic Auto Router support across every provider.
 - **Strict redaction layer** that scrubs authorization headers, cookies,
   JSON tokens, JWTs, AWS/Stripe/GitHub/Slack/OpenAI/Anthropic API keys,
   PEM/SSH private keys, and contextual base64/hex secrets. Allows per-turn
@@ -29,7 +31,7 @@ turn management.
   attachments, action queue, settings, and an audit log.
 - **Single-flight orchestrator** ensures only one generation runs across the
   plugin at a time. Cancel-from-UI is wired through `AbortController`.
-- **Dark-theme Vue UI** with three tabs (Chat, Sessions, Settings) and a
+- **Dark-theme Vue UI** with four tabs (Chat, Sessions, Brain, Settings) and a
   redaction preview pane.
 - **Bilingual documentation** (English + Arabic) covering setup, safety
   guarantees, and quick start recipes.

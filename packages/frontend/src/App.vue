@@ -26,7 +26,9 @@
       :session-id="currentSessionId"
       :queued-context="queuedContext"
       :settings-revision="settingsRevision"
+      :brain-skill-id="selectedBrainSkillId"
       @launch="switchToChat"
+      @brain-change="selectedBrainSkillId = $event"
     />
     <SessionsView
       v-if="active === 'sessions'"
@@ -34,6 +36,12 @@
       :project-id="projectId"
       :active-session-id="currentSessionId"
       @launch="switchToChat"
+    />
+    <BrainView
+      v-if="active === 'brain'"
+      class="ai-companion-content"
+      :active-skill-id="selectedBrainSkillId"
+      @activate="activateBrain"
     />
     <SettingsView
       v-if="active === 'settings'"
@@ -71,6 +79,7 @@ import type {
 import { computed, onMounted, onUnmounted, ref } from "vue";
 
 import { useAPI, useSDK } from "./sdk";
+import BrainView from "./views/BrainView.vue";
 import ChatView from "./views/ChatView.vue";
 import SessionsView from "./views/SessionsView.vue";
 import SettingsView from "./views/SettingsView.vue";
@@ -78,10 +87,11 @@ import SettingsView from "./views/SettingsView.vue";
 const sdk = useSDK();
 const api = useAPI();
 
-type ViewId = "chat" | "sessions" | "settings";
+type ViewId = "chat" | "sessions" | "brain" | "settings";
 const views: { id: ViewId; label: string }[] = [
   { id: "chat", label: "Chat" },
   { id: "sessions", label: "Sessions" },
+  { id: "brain", label: "Brain" },
   { id: "settings", label: "Settings" },
 ];
 
@@ -90,6 +100,7 @@ const projectId = ref<string>("");
 const currentSessionId = ref<string | undefined>(undefined);
 const queuedContext = ref<QueuedCaidoContext | undefined>(undefined);
 const settingsRevision = ref<number>(0);
+const selectedBrainSkillId = ref<string>("AUTO");
 
 const turnStatus = ref<{
   active: boolean;
@@ -112,6 +123,11 @@ function switchToChat(payload: { sessionId?: string }): void {
   if (payload.sessionId !== undefined) {
     currentSessionId.value = payload.sessionId;
   }
+  active.value = "chat";
+}
+
+function activateBrain(skillId: string): void {
+  selectedBrainSkillId.value = skillId;
   active.value = "chat";
 }
 
