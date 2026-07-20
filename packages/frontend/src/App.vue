@@ -2,9 +2,10 @@
   <article class="ai-companion-root">
     <header class="ai-companion-header">
       <h1 class="ai-companion-title">
-        <span class="ai-companion-dot" />
+        <span class="ai-companion-orb" />
         AI Companion
       </h1>
+      <span class="header-separator" />
       <nav class="ai-companion-tabs">
         <button
           v-for="view in views"
@@ -42,11 +43,21 @@
     />
 
     <footer class="ai-companion-footer">
-      <span v-if="turnStatus.active" class="tag">
-        {{ phaseLabel(turnStatus.phase) }}
+      <div class="footer-status" :class="{ active: turnStatus.active }">
+        <span class="status-spinner" />
+        <strong>{{
+          turnStatus.active ? phaseLabel(turnStatus.phase) : "Ready"
+        }}</strong>
         <progress :value="turnStatus.progress" max="100" />
-      </span>
-      <span class="dim">{{ sessionLabel }}</span>
+        <span v-if="turnStatus.active">{{ turnStatus.progress }}%</span>
+      </div>
+      <span class="footer-hint"
+        >AI Companion · Security analysis workspace</span
+      >
+      <div class="footer-meta">
+        <span>{{ sessionLabel }}</span>
+        <span class="connected"><i /> Plugin connected</span>
+      </div>
     </footer>
   </article>
 </template>
@@ -200,40 +211,56 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   height: 100%;
-  background: var(--ai-bg, #0d1117);
+  background: #080d13;
   color: var(--ai-text, #e6edf3);
 }
 .ai-companion-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 12px 16px;
+  justify-content: flex-start;
+  gap: 18px;
+  min-height: 66px;
+  padding: 0 24px;
   border-bottom: 1px solid var(--ai-border, #30363d);
+  background: linear-gradient(180deg, #090e14, #080c12);
 }
 .ai-companion-title {
-  font-size: 1rem;
+  font-size: 1.12rem;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
   margin: 0;
   font-weight: 600;
 }
-.ai-companion-dot {
-  width: 8px;
-  height: 8px;
+.ai-companion-orb {
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #58a6ff, #d2a8ff);
+  background:
+    radial-gradient(circle at 65% 25%, #f4a7ff 0 5%, transparent 24%),
+    radial-gradient(circle at 28% 72%, #00b8ff, transparent 45%),
+    linear-gradient(135deg, #7b3ff2, #176bff 58%, #2de2e6);
+  box-shadow:
+    0 0 0 1px rgba(130, 111, 255, 0.55),
+    0 0 18px rgba(52, 126, 255, 0.62);
+}
+.header-separator {
+  width: 1px;
+  height: 30px;
+  background: var(--ai-border, #30363d);
 }
 .ai-companion-tabs {
   display: flex;
-  gap: 4px;
+  align-self: stretch;
+  gap: 8px;
 }
 .ai-companion-tab {
+  position: relative;
   border: 0;
   background: transparent;
   color: var(--ai-muted, #8b949e);
-  padding: 6px 12px;
-  border-radius: 6px;
+  padding: 0 18px;
+  border-radius: 0;
   cursor: pointer;
   font-size: 0.85rem;
   transition:
@@ -245,8 +272,18 @@ onUnmounted(() => {
   color: var(--ai-text, #e6edf3);
 }
 .ai-companion-tab.active {
-  background: rgba(56, 139, 253, 0.2);
-  color: var(--ai-text, #e6edf3);
+  background: transparent;
+  color: #79c0ff;
+}
+.ai-companion-tab.active::after {
+  position: absolute;
+  right: 8px;
+  bottom: 0;
+  left: 8px;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: #2f81f7;
+  content: "";
 }
 .ai-companion-content {
   flex: 1;
@@ -256,14 +293,71 @@ onUnmounted(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 6px 16px;
+  min-height: 48px;
+  padding: 0 22px;
   border-top: 1px solid var(--ai-border, #30363d);
   font-size: 0.75rem;
   color: var(--ai-muted, #8b949e);
 }
-.tag progress {
-  margin-left: 6px;
-  width: 90px;
+.footer-status,
+.footer-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.status-spinner {
+  width: 11px;
+  height: 11px;
+  border: 2px solid #2f81f7;
+  border-radius: 50%;
+}
+.footer-status.active .status-spinner {
+  border-top-color: transparent;
+  animation: status-spin 0.8s linear infinite;
+}
+.footer-status progress {
+  width: 150px;
+  height: 6px;
+  accent-color: #2f81f7;
+}
+.footer-hint {
+  color: #7d8590;
+}
+.footer-meta {
+  margin-left: auto;
+}
+.connected {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.connected i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #3fb950;
+  box-shadow: 0 0 7px rgba(63, 185, 80, 0.65);
+}
+@keyframes status-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (max-width: 760px) {
+  .ai-companion-header {
+    padding: 0 12px;
+  }
+  .header-separator,
+  .footer-hint {
+    display: none;
+  }
+  .ai-companion-tab {
+    padding: 0 10px;
+  }
+  .footer-status progress,
+  .connected {
+    display: none;
+  }
 }
 .dim {
   color: var(--ai-muted, #8b949e);

@@ -1,6 +1,6 @@
 {
   "name": "caido-ai-companion",
-  "version": "0.3.9",
+  "version": "0.4.0",
   "private": true,
   "description": "AI Companion for Caido with Ollama, Codex, Qwen Code, and OpenClaude, automatic request context, redaction, and structured analysis.",
   "license": "MIT",

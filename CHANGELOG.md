@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.4.0] — 2026-07-20
+
+- Rebuild the Chat workspace to match the supplied enhanced UI reference:
+  desktop split panels, embedded composer, luminous brand header, status bar,
+  rich attachment/redaction cards, and a dedicated results workspace.
+- Add result actions for Replay drafts, Finding drafts, and manual-result
+  follow-ups; each action prepares an explicit prompt instead of silently
+  executing a side effect.
+- Improve responsive behavior while retaining selectable results, safe
+  Markdown rendering, clipboard actions, and all provider workflows.
+
 ## [0.3.9] — 2026-07-20
 
 - Make assistant text and analysis results selectable with clear selection

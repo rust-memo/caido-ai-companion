@@ -44,143 +44,198 @@
           @change="attachFiles"
         />
         <button class="chat-button ghost" type="button" @click="triggerFile">
-          Attach…
+          ◇ Attach…
         </button>
         <button class="chat-button" type="button" @click="previewOutbound">
-          Preview redaction
+          ◉ Preview redaction
         </button>
       </div>
 
       <p v-if="notice.length > 0" class="chat-notice">{{ notice }}</p>
-      <section v-if="attachments.length > 0" class="attachment-tray">
-        <header class="attachment-tray-header">
-          <strong>Attached Caido traffic</strong>
-          <span class="badge">{{ attachments.length }} item(s)</span>
-        </header>
-        <article
-          v-for="attachment in attachments"
-          :key="attachment.id"
-          class="attachment-card"
-        >
-          <div class="attachment-card-header">
-            <span class="badge">{{ attachment.kind }}</span>
-            <strong :title="attachmentTitle(attachment)">{{
-              attachmentTitle(attachment)
-            }}</strong>
-            <span class="dim">{{ formatBytes(attachment.byteLength) }}</span>
-            <button
-              class="link-button danger-text"
-              type="button"
-              :disabled="sending"
-              @click="removeAttachment(attachment.id)"
-            >
-              Remove
-            </button>
-          </div>
-          <details>
-            <summary>View selected HTTP content</summary>
-            <pre>{{ attachmentPreview(attachment.content) }}</pre>
-          </details>
-        </article>
-        <p class="attachment-warning">
-          This is the local selected traffic. Cloud providers receive the
-          redacted version shown by Preview redaction.
-        </p>
-      </section>
-      <div v-if="outboundPreview !== undefined" class="redaction-preview">
-        <strong>Prompt redacted:</strong>
-        <pre>{{ outboundPreview.promptRedacted }}</pre>
-        <strong v-if="outboundPreview.attachments.length > 0"
-          >Attachments redacted:</strong
-        >
-        <ul v-if="outboundPreview.attachments.length > 0">
-          <li
-            v-for="a in outboundPreview.attachments"
-            :key="`${a.kind}:${a.requestId}`"
-          >
-            {{ a.requestId }} — {{ a.redactedRaw.length }} redacted chars ·
-            {{ a.redaction.total }} secret(s)
-          </li>
-        </ul>
-        <p class="dim">
-          {{ previewRedactionTotal }} placeholder(s) generated ·
-          {{ outboundPreview.estimatedBytes }} outbound bytes.
-        </p>
-      </div>
     </header>
 
     <div class="chat-body">
-      <main ref="scrollEl" class="chat-scroll">
-        <div v-if="messages.length === 0" class="chat-empty">
-          <h2>Ask the companion</h2>
-          <p>
-            Pick a task mode, attach HTTP transcripts (the plugin redacts them),
-            then ask. Each turn is single-flight — pressing
-            <em>Cancel</em> stops the active generation.
-          </p>
-        </div>
-        <article
-          v-for="m in messages"
-          :key="m.id"
-          class="chat-message"
-          :class="{
-            user: m.role === 'user',
-            assistant: m.role === 'assistant',
-            action: m.kind === 'ACTION',
-          }"
-        >
-          <header class="chat-message-header">
-            <div class="message-identity">
-              <span class="message-avatar">{{
-                m.role === "user" ? "Y" : "AI"
-              }}</span>
+      <section class="conversation-panel">
+        <main ref="scrollEl" class="chat-scroll">
+          <section v-if="attachments.length > 0" class="attachment-tray">
+            <header class="attachment-tray-header">
+              <div class="attachment-icon">⌕</div>
               <div>
-                <strong>{{
-                  m.role === "user" ? "You" : assistantLabel(m)
-                }}</strong>
-                <span v-if="m.metadata?.model" class="message-model">{{
-                  m.metadata.model
-                }}</span>
+                <strong>Attached Caido traffic</strong>
+                <span class="attachment-subtitle"
+                  >{{ attachments.length }} item(s) ready for analysis</span
+                >
               </div>
-            </div>
-            <div class="message-actions">
-              <span class="dim">{{ formatDate(m.createdAt) }}</span>
-              <button
-                class="copy-button"
-                type="button"
-                :title="copiedMessageId === m.id ? 'Copied' : 'Copy response'"
-                @click="copyMessage(m)"
-              >
-                {{ copiedMessageId === m.id ? "✓ Copied" : "⧉ Copy" }}
-              </button>
-            </div>
-          </header>
-          <div v-if="m.kind === 'ACTION'" class="action-card">
-            <header>
-              <strong>Action</strong
-              ><span class="badge danger">Requires approval</span>
             </header>
-            <p>{{ m.content }}</p>
+            <article
+              v-for="attachment in attachments"
+              :key="attachment.id"
+              class="attachment-card"
+            >
+              <div class="attachment-card-header">
+                <span class="badge">{{ attachment.kind }}</span>
+                <strong :title="attachmentTitle(attachment)">{{
+                  attachmentTitle(attachment)
+                }}</strong>
+                <span class="dim">{{
+                  formatBytes(attachment.byteLength)
+                }}</span>
+                <button
+                  class="link-button danger-text"
+                  type="button"
+                  :disabled="sending"
+                  @click="removeAttachment(attachment.id)"
+                >
+                  Remove
+                </button>
+              </div>
+              <details>
+                <summary>View selected HTTP content</summary>
+                <pre>{{ attachmentPreview(attachment.content) }}</pre>
+              </details>
+            </article>
+          </section>
+          <div v-if="outboundPreview !== undefined" class="redaction-preview">
+            <div class="redaction-title">
+              <span class="redaction-icon">✓</span>
+              <strong>Redaction preview</strong>
+            </div>
+            <pre>{{ outboundPreview.promptRedacted }}</pre>
+            <ul v-if="outboundPreview.attachments.length > 0">
+              <li
+                v-for="a in outboundPreview.attachments"
+                :key="`${a.kind}:${a.requestId}`"
+              >
+                {{ a.kind }} {{ a.requestId }} ·
+                {{ a.redactedRaw.length }} chars ·
+                {{ a.redaction.total }} secret(s)
+              </li>
+            </ul>
+            <p class="dim">
+              {{ previewRedactionTotal }} placeholder(s) ·
+              {{ outboundPreview.estimatedBytes }} outbound bytes
+            </p>
           </div>
-          <SafeMarkdown
-            v-else-if="m.role === 'assistant'"
-            class="chat-message-body result-content"
-            :content="m.content"
+          <div v-if="messages.length === 0" class="chat-empty">
+            <h2>Ask the companion</h2>
+            <p>
+              Pick a task mode, attach HTTP transcripts (the plugin redacts
+              them), then ask. Each turn is single-flight — pressing
+              <em>Cancel</em> stops the active generation.
+            </p>
+          </div>
+          <article
+            v-for="m in messages"
+            :key="m.id"
+            class="chat-message"
+            :class="{
+              user: m.role === 'user',
+              assistant: m.role === 'assistant',
+              action: m.kind === 'ACTION',
+            }"
+          >
+            <header class="chat-message-header">
+              <div class="message-identity">
+                <span class="message-avatar">{{
+                  m.role === "user" ? "Y" : "AI"
+                }}</span>
+                <div>
+                  <strong>{{
+                    m.role === "user" ? "You" : assistantLabel(m)
+                  }}</strong>
+                  <span v-if="m.metadata?.model" class="message-model">{{
+                    m.metadata.model
+                  }}</span>
+                </div>
+              </div>
+              <div class="message-actions">
+                <span class="dim">{{ formatDate(m.createdAt) }}</span>
+                <button
+                  class="copy-button"
+                  type="button"
+                  :title="copiedMessageId === m.id ? 'Copied' : 'Copy response'"
+                  @click="copyMessage(m)"
+                >
+                  {{ copiedMessageId === m.id ? "✓ Copied" : "⧉ Copy" }}
+                </button>
+              </div>
+            </header>
+            <div v-if="m.kind === 'ACTION'" class="action-card">
+              <header>
+                <strong>Action</strong
+                ><span class="badge danger">Requires approval</span>
+              </header>
+              <p>{{ m.content }}</p>
+            </div>
+            <SafeMarkdown
+              v-else-if="m.role === 'assistant'"
+              class="chat-message-body result-content"
+              :content="m.content"
+            />
+            <p v-else class="chat-message-body" dir="auto">{{ m.content }}</p>
+            <footer v-if="m.metadata !== undefined" class="chat-message-footer">
+              <span v-if="m.metadata.provider" class="badge">{{
+                m.metadata.provider
+              }}</span>
+              <span v-if="m.metadata.taskMode" class="badge">{{
+                m.metadata.taskMode
+              }}</span>
+              <span
+                v-if="m.metadata.durationMs !== undefined"
+                class="badge dim"
+              >
+                {{ Math.round(m.metadata.durationMs / 100) / 10 }}s
+              </span>
+            </footer>
+          </article>
+        </main>
+        <form class="chat-input" @submit.prevent="sendMessage">
+          <textarea
+            v-model="draft"
+            placeholder="Describe what the AI Companion should do…"
+            :disabled="sending"
+            rows="3"
+            @input="invalidatePreview"
+            @keydown.meta.enter.prevent="sendMessage"
           />
-          <p v-else class="chat-message-body" dir="auto">{{ m.content }}</p>
-          <footer v-if="m.metadata !== undefined" class="chat-message-footer">
-            <span v-if="m.metadata.provider" class="badge">{{
-              m.metadata.provider
-            }}</span>
-            <span v-if="m.metadata.taskMode" class="badge">{{
-              m.metadata.taskMode
-            }}</span>
-            <span v-if="m.metadata.durationMs !== undefined" class="badge dim">
-              {{ Math.round(m.metadata.durationMs / 100) / 10 }}s
-            </span>
-          </footer>
-        </article>
-      </main>
+          <div class="chat-input-row">
+            <div class="composer-tools">
+              <button
+                class="composer-tool"
+                type="button"
+                title="Attach file"
+                @click="triggerFile"
+              >
+                ＋
+              </button>
+              <button
+                class="composer-tool"
+                type="button"
+                title="Preview redaction"
+                @click="previewOutbound"
+              >
+                ⌁
+              </button>
+              <span class="dim">{{ draft.length }}/4000</span>
+            </div>
+            <button
+              v-if="sending"
+              class="chat-button danger send-button"
+              type="button"
+              @click="cancelCurrent"
+            >
+              ■ Cancel
+            </button>
+            <button
+              v-else
+              class="chat-button primary send-button"
+              type="submit"
+            >
+              ➤ Send
+            </button>
+          </div>
+        </form>
+      </section>
       <aside class="analysis-panel">
         <header class="analysis-header">
           <div>
@@ -328,31 +383,39 @@
             </span>
           </details>
         </section>
+        <footer class="analysis-actions">
+          <button
+            class="analysis-action"
+            type="button"
+            @click="
+              followUp(
+                'Prepare a safe Replay draft for the selected request. Do not send it yet.',
+              )
+            "
+          >
+            ▷ Replay draft
+          </button>
+          <button
+            class="analysis-action"
+            type="button"
+            @click="
+              followUp(
+                'Prepare a Finding draft from the current evidence. Keep the verdict unconfirmed until manually verified.',
+              )
+            "
+          >
+            ▤ Finding draft
+          </button>
+          <button
+            class="analysis-action push-right"
+            type="button"
+            @click="followUp('Manual verification result:\n')"
+          >
+            ➤ Send manual result
+          </button>
+        </footer>
       </aside>
     </div>
-
-    <form class="chat-input" @submit.prevent="sendMessage">
-      <textarea
-        v-model="draft"
-        placeholder="Describe what the AI Companion should do…"
-        :disabled="sending"
-        rows="3"
-        @input="invalidatePreview"
-        @keydown.meta.enter.prevent="sendMessage"
-      />
-      <div class="chat-input-row">
-        <span class="dim">{{ draft.length }} chars</span>
-        <button
-          v-if="sending"
-          class="chat-button danger"
-          type="button"
-          @click="cancelCurrent"
-        >
-          Cancel
-        </button>
-        <button v-else class="chat-button primary" type="submit">Send</button>
-      </div>
-    </form>
   </section>
 </template>
 
@@ -898,10 +961,13 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   height: 100%;
+  min-height: 0;
+  background: #080d13;
 }
 .chat-toolbar {
   border-bottom: 1px solid var(--ai-border, #30363d);
-  padding: 10px 14px;
+  padding: 14px 20px;
+  background: rgba(8, 13, 19, 0.96);
 }
 .chat-toolbar-row {
   display: flex;
@@ -911,11 +977,12 @@ onMounted(async () => {
 }
 .chat-select,
 .chat-button {
-  background: var(--ai-surface, #161b22);
+  min-height: 40px;
+  background: linear-gradient(180deg, #121923, #0e151e);
   color: var(--ai-text, #e6edf3);
-  border: 1px solid var(--ai-border, #30363d);
-  border-radius: 6px;
-  padding: 6px 10px;
+  border: 1px solid #293545;
+  border-radius: 7px;
+  padding: 7px 14px;
   font-size: 0.85rem;
   cursor: pointer;
   transition:
@@ -923,7 +990,8 @@ onMounted(async () => {
     border 120ms ease;
 }
 .chat-button:hover {
-  background: rgba(56, 139, 253, 0.15);
+  border-color: #3e6798;
+  background: rgba(56, 139, 253, 0.13);
 }
 .chat-button.ghost {
   background: transparent;
@@ -946,20 +1014,41 @@ onMounted(async () => {
   display: none;
 }
 .chat-notice {
-  margin: 8px 0 0;
+  margin: 9px 0 0;
   color: #d29922;
   font-size: 0.8rem;
 }
 .attachment-tray {
-  margin-top: 10px;
   display: grid;
-  gap: 7px;
+  gap: 9px;
 }
 .attachment-tray-header,
 .attachment-card-header {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+.attachment-tray-header {
+  padding: 2px 1px;
+}
+.attachment-tray-header > div:not(.attachment-icon) {
+  display: grid;
+  gap: 2px;
+}
+.attachment-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid #2b3746;
+  border-radius: 9px;
+  background: #151e29;
+  color: #b6c8dc;
+  font-size: 1.2rem;
+}
+.attachment-subtitle {
+  color: var(--ai-muted, #8b949e);
+  font-size: 0.7rem;
 }
 .attachment-card-header strong {
   min-width: 0;
@@ -969,10 +1058,10 @@ onMounted(async () => {
   white-space: nowrap;
 }
 .attachment-card {
-  border: 1px solid rgba(56, 139, 253, 0.35);
-  border-radius: 6px;
-  background: rgba(56, 139, 253, 0.06);
-  padding: 8px 10px;
+  border: 1px solid #293545;
+  border-radius: 9px;
+  background: linear-gradient(135deg, #131c26, #0e151d);
+  padding: 11px 12px;
   font-size: 0.78rem;
 }
 .attachment-card details,
@@ -1009,14 +1098,32 @@ onMounted(async () => {
   color: #f85149;
 }
 .redaction-preview {
-  background: rgba(56, 139, 253, 0.06);
-  border: 1px solid rgba(56, 139, 253, 0.2);
-  border-radius: 6px;
-  padding: 8px 12px;
-  margin-top: 10px;
+  background: linear-gradient(
+    135deg,
+    rgba(116, 139, 173, 0.11),
+    rgba(12, 17, 23, 0.88)
+  );
+  border: 1px solid #2d3948;
+  border-radius: 9px;
+  padding: 11px 13px;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.78rem;
   color: var(--ai-muted, #afb8c1);
+}
+.redaction-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 7px;
+}
+.redaction-icon {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid #66788e;
+  border-radius: 7px;
+  color: #b8c9dc;
 }
 .redaction-preview pre {
   white-space: pre-wrap;
@@ -1026,7 +1133,7 @@ onMounted(async () => {
 .chat-scroll {
   flex: 1;
   overflow-y: auto;
-  padding: 12px 16px;
+  padding: 16px 18px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -1042,12 +1149,29 @@ onMounted(async () => {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(260px, 32%);
+  grid-template-columns: minmax(360px, 0.9fr) minmax(440px, 1.1fr);
+  gap: 14px;
+  padding: 14px 20px 16px;
+}
+.conversation-panel {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid #2b3745;
+  border-radius: 10px;
+  background: #0b1118;
 }
 .analysis-panel {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
   overflow-y: auto;
-  border-left: 1px solid var(--ai-border, #30363d);
-  padding: 16px;
+  border: 1px solid #2b3745;
+  border-radius: 10px;
+  padding: 16px 18px;
   background: linear-gradient(
     180deg,
     rgba(56, 139, 253, 0.06),
@@ -1096,7 +1220,7 @@ onMounted(async () => {
   justify-content: space-between;
   align-items: center;
   margin-top: 14px;
-  padding: 12px;
+  padding: 14px 16px;
   border: 1px solid rgba(210, 153, 34, 0.35);
   border-radius: 9px;
   background: rgba(210, 153, 34, 0.075);
@@ -1117,8 +1241,8 @@ onMounted(async () => {
 .confidence-ring {
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
+  width: 54px;
+  height: 54px;
   border: 3px solid rgba(121, 192, 255, 0.65);
   border-radius: 50%;
   font-size: 0.72rem;
@@ -1176,6 +1300,30 @@ onMounted(async () => {
   color: inherit;
   cursor: pointer;
 }
+.analysis-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 16px;
+  border-top: 1px solid var(--ai-border, #30363d);
+}
+.analysis-action {
+  border: 1px solid #315b91;
+  border-radius: 6px;
+  background: #0c1420;
+  color: #dbe9f8;
+  padding: 8px 11px;
+  cursor: pointer;
+}
+.analysis-action:hover {
+  background: rgba(47, 129, 247, 0.13);
+  border-color: #4d88d2;
+}
+.analysis-action.push-right {
+  margin-left: auto;
+  border-color: #374250;
+}
 .link-button {
   border: 0;
   background: transparent;
@@ -1187,6 +1335,7 @@ onMounted(async () => {
   .chat-body {
     grid-template-columns: 1fr;
     overflow-y: auto;
+    padding: 10px;
   }
   .analysis-panel {
     overflow: visible;
@@ -1208,8 +1357,8 @@ onMounted(async () => {
   position: relative;
   border: 1px solid var(--ai-border, #30363d);
   background: rgba(22, 27, 34, 0.94);
-  border-radius: 11px;
-  padding: 12px 15px;
+  border-radius: 10px;
+  padding: 13px 15px;
   box-shadow: 0 5px 18px rgba(0, 0, 0, 0.14);
   user-select: text;
 }
@@ -1317,24 +1466,54 @@ onMounted(async () => {
   color: var(--ai-muted, #8b949e);
 }
 .chat-input {
-  border-top: 1px solid var(--ai-border, #30363d);
-  padding: 10px 14px;
-  background: var(--ai-surface, #0b1118);
+  margin: 0 16px 16px;
+  border: 1px solid #2f81f7;
+  border-radius: 10px;
+  padding: 11px 12px;
+  background: linear-gradient(180deg, #0d141d, #0a1017);
+  box-shadow: 0 0 0 1px rgba(47, 129, 247, 0.08);
 }
 .chat-input textarea {
   width: 100%;
   background: var(--ai-surface, #161b22);
   color: var(--ai-text, #e6edf3);
-  border: 1px solid var(--ai-border, #30363d);
-  border-radius: 6px;
-  padding: 10px;
+  min-height: 72px;
+  border: 0;
+  border-radius: 0;
+  padding: 2px 3px 10px;
+  outline: none;
+  background: transparent;
   resize: vertical;
   font: inherit;
 }
 .chat-input-row {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   margin-top: 8px;
+}
+.composer-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.composer-tool {
+  display: grid;
+  place-items: center;
+  width: 31px;
+  height: 31px;
+  border: 1px solid #2c3948;
+  border-radius: 6px;
+  background: #0d151f;
+  color: #b9c7d7;
+  cursor: pointer;
+}
+.composer-tools .dim {
+  margin-left: 4px;
+}
+.send-button {
+  min-width: 112px;
+  font-weight: 700;
 }
 .action-card {
   border-radius: 6px;
