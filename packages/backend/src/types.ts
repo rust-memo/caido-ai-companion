@@ -120,13 +120,33 @@ export type ChatMessage = {
   };
 };
 
-export type Verdict = "likely_valid" | "inconclusive" | "likely_false_positive";
+export type Verdict =
+  | "likely_valid"
+  | "likely_vulnerable"
+  | "inconclusive"
+  | "likely_false_positive"
+  | "not_supported"
+  | "informational";
+
+export type AnalysisItem = {
+  title?: string;
+  detail: string;
+  source?: string;
+  evidenceType?: "direct" | "inferred" | "user_supplied";
+  severity?: "info" | "low" | "medium" | "high" | "critical";
+};
+
+export type AnalysisExtraSection = {
+  id: "other1" | "other2";
+  title: string;
+  items: AnalysisItem[];
+};
 
 export type AnalysisEvidence = {
-  supporting: string[];
-  contradicting: string[];
-  missing: string[];
-  manualVerification: string[];
+  supporting: AnalysisItem[];
+  contradicting: AnalysisItem[];
+  missing: AnalysisItem[];
+  manualVerification: AnalysisItem[];
 };
 
 export type AnalysisResult = {
@@ -135,13 +155,19 @@ export type AnalysisResult = {
   confidence: number;
   source?: "structured" | "markdown" | "fallback";
   summary: string;
+  requestPurpose?: string;
   explanation: string;
   evidence: AnalysisEvidence;
-  observations?: string[];
+  observations?: AnalysisItem[];
+  assumptions?: AnalysisItem[];
+  reportBack?: AnalysisItem[];
+  extraSections?: AnalysisExtraSection[];
   steps?: Array<{
     order: number;
     title: string;
     details: string;
+    expectedResults?: string[];
+    reportBack?: string[];
     manual: boolean;
   }>;
   followUpQuestions?: string[];

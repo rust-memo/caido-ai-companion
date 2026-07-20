@@ -313,127 +313,94 @@
               </div>
               <p dir="auto">{{ latestAnalysis.summary }}</p>
             </div>
-            <div class="analysis-matrix">
-              <section class="analysis-row">
-                <h4><span class="row-icon">▤</span> Summary</h4>
-                <p dir="auto">{{ latestAnalysis.summary }}</p>
-              </section>
-              <section class="analysis-row">
-                <h4><span class="row-icon">◉</span> Observations</h4>
-                <ul v-if="latestAnalysis.observations?.length">
-                  <li v-for="item in latestAnalysis.observations" :key="item">
-                    {{ item }}
-                  </li>
-                </ul>
-                <p v-else class="empty-evidence">
-                  No direct observations were extracted.
-                </p>
-              </section>
-              <section class="analysis-row supporting-row">
-                <h4><span class="row-icon">✓</span> Supporting evidence</h4>
-                <ul v-if="latestAnalysis.evidence.supporting.length">
-                  <li
-                    v-for="item in latestAnalysis.evidence.supporting"
-                    :key="item"
-                  >
-                    {{ item }}
-                  </li>
-                </ul>
-                <p v-else class="empty-evidence">
-                  No supporting evidence supplied.
-                </p>
-              </section>
-              <section class="analysis-row contradicting-row">
-                <h4><span class="row-icon">◇</span> Contradicting evidence</h4>
-                <ul v-if="latestAnalysis.evidence.contradicting.length">
-                  <li
-                    v-for="item in latestAnalysis.evidence.contradicting"
-                    :key="item"
-                  >
-                    {{ item }}
-                  </li>
-                </ul>
-                <p v-else class="empty-evidence">
-                  No contradicting evidence supplied.
-                </p>
-              </section>
-              <section
+            <div class="analysis-grid">
+              <AnalysisCard
+                :title="
+                  latestAnalysis.requestPurpose
+                    ? 'What the request does'
+                    : 'Summary'
+                "
+                icon="▤"
+                :items="summaryCardItems"
+                :size="dynamicCardSize(summaryCardItems, 'large')"
+                tone="info"
+              />
+              <AnalysisCard
+                v-if="latestAnalysis.observations?.length"
+                title="Direct observations"
+                icon="◉"
+                :items="latestAnalysis.observations"
+                :size="dynamicCardSize(latestAnalysis.observations)"
+              />
+              <AnalysisCard
+                v-if="latestAnalysis.evidence.supporting.length"
+                title="Supporting evidence"
+                icon="✓"
+                :items="latestAnalysis.evidence.supporting"
+                :size="dynamicCardSize(latestAnalysis.evidence.supporting)"
+                tone="positive"
+              />
+              <AnalysisCard
+                v-if="latestAnalysis.evidence.contradicting.length"
+                title="Contradicting evidence"
+                icon="◇"
+                :items="latestAnalysis.evidence.contradicting"
+                :size="dynamicCardSize(latestAnalysis.evidence.contradicting)"
+                tone="negative"
+              />
+              <AnalysisCard
+                v-if="latestAnalysis.assumptions?.length"
+                title="Assumptions"
+                icon="≈"
+                :items="latestAnalysis.assumptions"
+                :size="dynamicCardSize(latestAnalysis.assumptions)"
+                tone="warning"
+              />
+              <AnalysisCard
                 v-if="latestAnalysis.evidence.missing.length"
-                class="analysis-row missing-row"
-              >
-                <h4><span class="row-icon">!</span> Missing evidence</h4>
-                <ul>
-                  <li
-                    v-for="item in latestAnalysis.evidence.missing"
-                    :key="item"
-                  >
-                    {{ item }}
-                  </li>
-                </ul>
-              </section>
-              <section class="analysis-row steps-row">
-                <h4><span class="row-icon">➤</span> Suggested steps</h4>
-                <ol v-if="latestAnalysis.steps?.length">
-                  <li
-                    v-for="step in latestAnalysis.steps"
-                    :key="`${step.order}:${step.title}`"
-                  >
-                    <button
-                      class="row-follow-up"
-                      type="button"
-                      @click="
-                        followUpForStep(step.order, step.title, step.details)
-                      "
-                    >
-                      <strong>{{ step.title }}</strong>
-                      <span>{{ step.details }}</span>
-                    </button>
-                  </li>
-                </ol>
-                <p v-else class="empty-evidence">
-                  Ask the assistant for ordered next steps.
-                </p>
-              </section>
-              <section class="analysis-row manual-row">
-                <h4><span class="row-icon">⌕</span> Manual checks</h4>
-                <ul v-if="latestAnalysis.evidence.manualVerification.length">
-                  <li
-                    v-for="item in latestAnalysis.evidence.manualVerification"
-                    :key="item"
-                  >
-                    <button
-                      class="row-follow-up"
-                      type="button"
-                      @click="
-                        followUp(`Manual check result for: ${item}\nResult: `)
-                      "
-                    >
-                      {{ item }}
-                      <span class="inline-action">send result →</span>
-                    </button>
-                  </li>
-                </ul>
-                <p v-else class="empty-evidence">
-                  No manual checks were supplied.
-                </p>
-              </section>
-              <section class="analysis-row follow-up-row">
-                <h4><span class="row-icon">?</span> Follow-up question</h4>
-                <div v-if="latestAnalysis.followUpQuestions?.length">
-                  <button
-                    v-for="item in latestAnalysis.followUpQuestions"
-                    :key="item"
-                    class="row-follow-up question"
-                    type="button"
-                    @click="followUp(item)"
-                  >
-                    {{ item }}
-                  </button>
-                </div>
-                <p v-else class="empty-evidence">
-                  No follow-up question was supplied.
-                </p>
-              </section>
+                title="Missing evidence"
+                icon="!"
+                :items="latestAnalysis.evidence.missing"
+                :size="dynamicCardSize(latestAnalysis.evidence.missing)"
+                tone="warning"
+              />
+              <AnalysisCard
+                v-if="manualStepItems.length"
+                title="Manual test steps"
+                icon="➤"
+                :items="manualStepItems"
+                :size="dynamicCardSize(manualStepItems, 'medium')"
+                tone="info"
+                ordered
+                action-label="Send result"
+                @select="followUpFromItem('Manual test result', $event)"
+              />
+              <AnalysisCard
+                v-if="reportBackItems.length"
+                title="What to report back"
+                icon="↥"
+                :items="reportBackItems"
+                :size="dynamicCardSize(reportBackItems, 'medium')"
+                action-label="Fill response"
+                @select="followUpFromItem('Report back', $event)"
+              />
+              <AnalysisCard
+                v-if="followUpItems.length"
+                title="Follow-up questions"
+                icon="?"
+                :items="followUpItems"
+                :size="dynamicCardSize(followUpItems, 'large')"
+                action-label="Answer"
+                @select="followUpFromItem('Answer', $event)"
+              />
+              <AnalysisCard
+                v-for="section in latestAnalysis.extraSections ?? []"
+                :key="section.id"
+                :title="section.title"
+                icon="＋"
+                :items="section.items"
+                :size="dynamicCardSize(section.items)"
+              />
             </div>
           </template>
           <p v-else class="dim">
@@ -496,6 +463,7 @@
 
 <script setup lang="ts">
 import type {
+  AnalysisItem,
   AnalysisResult,
   Attachment,
   AttachmentInput,
@@ -512,6 +480,7 @@ import type {
 } from "backend/src/types";
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 
+import AnalysisCard from "../components/AnalysisCard.vue";
 import SafeMarkdown from "../components/SafeMarkdown.vue";
 import { useConfirm } from "../plugins/confirm";
 import { useAPI, useSDK } from "../sdk";
@@ -620,6 +589,60 @@ const latestAnalysis = computed(() => {
     .find((message) => message.metadata?.finding !== undefined)?.metadata
     ?.finding;
 });
+const summaryCardItems = computed<AnalysisItem[]>(() => {
+  const analysis = latestAnalysis.value;
+  if (analysis === undefined)
+    return [
+      {
+        detail: "The model did not return enough structured information.",
+      },
+    ];
+  const hasPurpose =
+    analysis.requestPurpose !== undefined && analysis.requestPurpose.length > 0;
+  return [
+    {
+      detail: hasPurpose ? (analysis.requestPurpose ?? "") : analysis.summary,
+      evidenceType: hasPurpose ? "direct" : undefined,
+    },
+  ];
+});
+const manualStepItems = computed<AnalysisItem[]>(() => {
+  const analysis = latestAnalysis.value;
+  if (analysis === undefined) return [];
+  const steps = (analysis.steps ?? []).map((step) => {
+    const expectedResults = step.expectedResults ?? [];
+    const stepReportBack = step.reportBack ?? [];
+    const expected =
+      expectedResults.length > 0
+        ? `\nExpected results: ${expectedResults.join("; ")}`
+        : "";
+    const report =
+      stepReportBack.length > 0
+        ? `\nReport back: ${stepReportBack.join("; ")}`
+        : "";
+    return {
+      title: `${step.order}. ${step.title}`,
+      detail: `${step.details}${expected}${report}`,
+      evidenceType: "inferred" as const,
+    };
+  });
+  return [...steps, ...analysis.evidence.manualVerification];
+});
+const reportBackItems = computed<AnalysisItem[]>(() => {
+  const analysis = latestAnalysis.value;
+  if (analysis === undefined) return [];
+  const fromSteps = (analysis.steps ?? []).flatMap(
+    (step) =>
+      step.reportBack?.map((detail) => ({
+        title: step.title,
+        detail,
+      })) ?? [],
+  );
+  return uniqueAnalysisItems([...(analysis.reportBack ?? []), ...fromSteps]);
+});
+const followUpItems = computed<AnalysisItem[]>(() =>
+  (latestAnalysis.value?.followUpQuestions ?? []).map((detail) => ({ detail })),
+);
 
 const selectedHealth = computed(() =>
   capabilities.value?.providers.find(
@@ -658,13 +681,19 @@ function formatDate(value: string): string {
 
 function verdictLabel(verdict: Verdict): string {
   if (verdict === "likely_valid") return "Likely valid";
+  if (verdict === "likely_vulnerable") return "Likely vulnerable";
   if (verdict === "likely_false_positive") return "Likely false positive";
+  if (verdict === "not_supported") return "Not supported";
+  if (verdict === "informational") return "Informational";
   return "Inconclusive";
 }
 
 function verdictClass(verdict: Verdict): string {
   if (verdict === "likely_valid") return "valid";
+  if (verdict === "likely_vulnerable") return "vulnerable";
   if (verdict === "likely_false_positive") return "false-positive";
+  if (verdict === "not_supported") return "not-supported";
+  if (verdict === "informational") return "informational";
   return "inconclusive";
 }
 
@@ -703,10 +732,6 @@ function toggleAnalysisExpanded(): void {
 function closeAnalysisOnEscape(event: KeyboardEvent): void {
   if (event.key !== "Escape" || !analysisExpanded.value) return;
   analysisExpanded.value = false;
-}
-
-function followUpForStep(order: number, title: string, details: string): void {
-  followUp(`Step ${order}: ${title}\n${details}\n\nResult / notes: `);
 }
 
 async function copyMessage(message: ChatMessage): Promise<void> {
@@ -837,6 +862,37 @@ function attachmentInputs(): AttachmentInput[] {
 function followUp(text: string): void {
   draft.value = text;
   invalidatePreview();
+}
+
+function followUpFromItem(prefix: string, item: AnalysisItem): void {
+  const title =
+    item.title !== undefined && item.title.length > 0 ? `${item.title}\n` : "";
+  followUp(`${prefix}: ${title}${item.detail}\n\nResult / notes: `);
+}
+
+function dynamicCardSize(
+  items: AnalysisItem[],
+  preferred: "small" | "medium" | "large" = "small",
+): "small" | "medium" | "large" {
+  const contentLength = items.reduce(
+    (total, item) => total + item.detail.length + (item.title?.length ?? 0),
+    0,
+  );
+  if (preferred === "large" || items.length > 7 || contentLength > 1_200)
+    return "large";
+  if (preferred === "medium" || items.length > 3 || contentLength > 520)
+    return "medium";
+  return "small";
+}
+
+function uniqueAnalysisItems(items: AnalysisItem[]): AnalysisItem[] {
+  const seen = new Set<string>();
+  return items.filter((item) => {
+    const key = `${item.title ?? ""}:${item.detail}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 function queueSelectedContext(context: QueuedCaidoContext): void {
@@ -1488,6 +1544,18 @@ onUnmounted(() => {
   border-color: rgba(88, 166, 255, 0.45);
   background: rgba(88, 166, 255, 0.08);
 }
+.analysis-verdict.vulnerable {
+  border-color: rgba(248, 81, 73, 0.55);
+  background: rgba(248, 81, 73, 0.09);
+}
+.analysis-verdict.not-supported {
+  border-color: rgba(139, 148, 158, 0.42);
+  background: rgba(139, 148, 158, 0.07);
+}
+.analysis-verdict.informational {
+  border-color: rgba(47, 129, 247, 0.5);
+  background: rgba(47, 129, 247, 0.08);
+}
 .confidence-ring {
   display: grid;
   place-items: center;
@@ -1502,157 +1570,15 @@ onUnmounted(() => {
   border-color: #647386;
   color: #93a2b3;
 }
-.analysis-matrix {
-  overflow: hidden;
-  margin-top: 10px;
-  border: 1px solid #2b3745;
-  border-radius: 9px;
-  background: rgba(8, 14, 21, 0.48);
-}
-.analysis-panel .analysis-row {
+.analysis-grid {
+  container: analysis-grid / inline-size;
   display: grid;
-  grid-template-columns: minmax(150px, 28%) minmax(0, 1fr);
-  margin: 0;
-  border-bottom: 1px solid #293544;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
 }
-.analysis-panel .analysis-row:last-child {
-  border-bottom: 0;
-}
-.analysis-row > h4 {
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
-  margin: 0;
-  padding: 12px;
-  border-right: 1px solid #293544;
-  color: #e7edf5;
-  line-height: 1.35;
-}
-.analysis-row > :not(h4) {
-  margin: 0;
-  padding: 10px 14px;
-}
-.analysis-row :is(ul, ol) {
-  padding-inline-start: 32px;
-}
-.analysis-row li {
-  margin: 3px 0;
-  color: #c1ccd8;
-  line-height: 1.45;
-}
-.row-icon {
-  display: inline-grid;
-  flex: 0 0 21px;
-  place-items: center;
-  width: 21px;
-  height: 21px;
-  border: 1px solid #687a90;
-  border-radius: 50%;
-  color: #a9b8ca;
-  font-size: 0.66rem;
-}
-.supporting-row .row-icon {
-  border-color: #3fb950;
-  color: #3fb950;
-}
-.contradicting-row .row-icon {
-  border-color: #f05b46;
-  color: #f05b46;
-}
-.missing-row .row-icon {
-  border-color: #d29922;
-  color: #d29922;
-}
-.steps-row .row-icon,
-.follow-up-row .row-icon {
-  border-color: #2f81f7;
-  color: #58a6ff;
-}
-.empty-evidence {
-  color: #788899;
-  font-style: italic;
-}
-.row-follow-up {
-  width: 100%;
-  border: 0;
-  background: transparent;
-  color: #c8d3df;
-  padding: 2px 0;
-  text-align: inherit;
-  cursor: pointer;
-}
-.row-follow-up strong,
-.row-follow-up span {
-  display: block;
-}
-.row-follow-up strong {
-  color: #e7edf5;
-}
-.row-follow-up:hover,
-.row-follow-up:hover strong {
-  color: #79c0ff;
-}
-.row-follow-up.question {
-  padding: 3px 0;
-  line-height: 1.45;
-}
-.row-follow-up .inline-action {
-  display: inline;
-  margin-inline-start: 5px;
-  color: #58a6ff;
-  font-size: 0.68rem;
-}
-.analysis-summary {
-  padding: 10px 11px;
-  border-radius: 7px;
-  background: rgba(255, 255, 255, 0.025);
-  line-height: 1.55;
-  white-space: pre-wrap;
-}
-.evidence-grid {
-  display: grid;
-  gap: 8px;
-}
-.analysis-panel .evidence-card {
+.analysis-panel .analysis-grid .analysis-card {
   margin-top: 0;
-  padding: 9px 10px;
-  border: 1px solid var(--ai-border, #30363d);
-  border-left-width: 3px;
-  border-radius: 7px;
-  background: rgba(255, 255, 255, 0.018);
-}
-.evidence-card.positive {
-  border-left-color: #3fb950;
-}
-.evidence-card.negative {
-  border-left-color: #f85149;
-}
-.evidence-card.warning {
-  border-left-color: #d29922;
-}
-.evidence-card ul {
-  margin-bottom: 0;
-}
-.analysis-step {
-  border: 1px solid var(--ai-border, #30363d);
-  border-radius: 6px;
-  padding: 8px;
-  margin: 6px 0;
-}
-.analysis-step p {
-  white-space: pre-wrap;
-}
-.analysis-question {
-  display: block;
-  width: 100%;
-  text-align: left;
-  margin: 5px 0;
-  padding: 7px;
-  border: 1px solid var(--ai-border, #30363d);
-  border-radius: 5px;
-  background: var(--ai-surface, #161b22);
-  color: inherit;
-  cursor: pointer;
 }
 .analysis-actions {
   display: flex;
@@ -1710,13 +1636,6 @@ onUnmounted(() => {
   }
   .analysis-verdict > p {
     grid-column: 1 / -1;
-  }
-  .analysis-panel .analysis-row {
-    grid-template-columns: 1fr;
-  }
-  .analysis-row > h4 {
-    border-right: 0;
-    border-bottom: 1px solid rgba(41, 53, 68, 0.7);
   }
 }
 .chat-empty {

@@ -22,7 +22,7 @@ describe("structured analysis output", () => {
     expect(parsed.answer).toBe("Likely authorization gap");
     expect(parsed.analysis?.verdict).toBe("likely_valid");
     expect(parsed.analysis?.confidence).toBe(87);
-    expect(parsed.analysis?.evidence.supporting).toContain(
+    expect(parsed.analysis?.evidence.supporting[0]?.detail).toBe(
       "A second account received the object",
     );
   });
@@ -35,9 +35,22 @@ describe("structured analysis output", () => {
     expect(parsed.analysis?.source).toBe("markdown");
     expect(parsed.analysis?.verdict).toBe("likely_false_positive");
     expect(parsed.analysis?.confidence).toBe(74);
-    expect(parsed.analysis?.evidence.missing).toContain(
+    expect(parsed.analysis?.evidence.missing[0]?.detail).toBe(
       "A response from another account",
     );
+  });
+
+  it("supports the provider-neutral nested schema and optional other cards", () => {
+    const parsed = parseAnalysisOutput(
+      '```analysis_json\n{"displayAnswer":"Short chat answer","analysis":{"summary":"A focused review","verdict":"likely_vulnerable","confidence":0.88,"requestPurpose":"Updates an account email","observations":[{"detail":"The endpoint accepts JSON","source":"request body","evidenceType":"direct"}],"evidence":{"supporting":[],"contradicting":[],"missing":[],"manualVerification":[]},"assumptions":[],"steps":[],"reportBack":[],"followUpQuestions":[],"other1":{"title":"Protocol note","items":[{"detail":"HTTP/2 was observed"}]},"other2":{"title":"Empty","items":[]}}}\n```',
+      "SECURITY_REVIEW",
+    );
+    expect(parsed.answer).toBe("Short chat answer");
+    expect(parsed.analysis?.confidence).toBe(88);
+    expect(parsed.analysis?.verdict).toBe("likely_vulnerable");
+    expect(parsed.analysis?.observations?.[0]?.source).toBe("request body");
+    expect(parsed.analysis?.extraSections).toHaveLength(1);
+    expect(parsed.analysis?.extraSections?.[0]?.title).toBe("Protocol note");
   });
 
   it("creates an honest side-panel fallback for an unstructured answer", () => {
@@ -50,7 +63,7 @@ describe("structured analysis output", () => {
     expect(parsed.analysis?.confidence).toBe(0);
     expect(parsed.analysis?.source).toBe("fallback");
     expect(parsed.analysis?.steps?.[0]?.details).toContain("Replay");
-    expect(parsed.analysis?.evidence.missing[0]).toContain(
+    expect(parsed.analysis?.evidence.missing[0]?.detail).toContain(
       "structured verdict",
     );
   });

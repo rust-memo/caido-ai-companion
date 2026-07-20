@@ -1,5 +1,7 @@
 import type {
   AnalysisEvidence,
+  AnalysisExtraSection,
+  AnalysisItem,
   AnalysisResult,
   TaskMode,
   Verdict,
@@ -20,7 +22,12 @@ export function parseAnalysisOutput(
       if (!hasAnalysisFields(value)) continue;
       const readable = raw.replace(candidate.full, "").trim();
       const answer =
-        firstString(value, ["answer", "response", "explanation"]) ||
+        firstString(value, [
+          "displayAnswer",
+          "answer",
+          "response",
+          "explanation",
+        ]) ||
         readable ||
         firstString(value, ["summary", "conclusion", "assessment"]) ||
         raw;
@@ -53,25 +60,25 @@ function normalizedAnalysis(
 ): AnalysisResult {
   const evidenceValue = recordValue(value["evidence"]);
   const evidence: AnalysisEvidence = {
-    supporting: firstStrings(
+    supporting: firstItems(
       evidenceValue,
       ["supporting", "supportingEvidence", "for"],
-      firstStrings(value, ["supportingEvidence", "supporting"]),
+      firstItems(value, ["supportingEvidence", "supporting"]),
     ),
-    contradicting: firstStrings(
+    contradicting: firstItems(
       evidenceValue,
       ["contradicting", "contradictingEvidence", "against"],
-      firstStrings(value, ["contradictingEvidence", "contradicting"]),
+      firstItems(value, ["contradictingEvidence", "contradicting"]),
     ),
-    missing: firstStrings(
+    missing: firstItems(
       evidenceValue,
       ["missing", "missingEvidence", "needed"],
-      firstStrings(value, ["missingEvidence", "missing"]),
+      firstItems(value, ["missingEvidence", "missing"]),
     ),
-    manualVerification: firstStrings(
+    manualVerification: firstItems(
       evidenceValue,
       ["manualVerification", "manual_verification", "manualChecks"],
-      firstStrings(value, [
+      firstItems(value, [
         "manualVerification",
         "manual_verification",
         "manualChecks",
@@ -90,9 +97,22 @@ function normalizedAnalysis(
     ),
     source,
     summary,
+    requestPurpose: firstString(value, [
+      "requestPurpose",
+      "request_purpose",
+      "purpose",
+      "whatTheRequestDoes",
+    ]),
     explanation: answer,
     evidence,
-    observations: firstStrings(value, ["observations", "findings", "facts"]),
+    observations: firstItems(value, ["observations", "findings", "facts"]),
+    assumptions: firstItems(value, ["assumptions", "inferences"]),
+    reportBack: firstItems(value, [
+      "reportBack",
+      "report_back",
+      "whatToReportBack",
+    ]),
+    extraSections: normalizeExtraSections(value),
     steps: normalizeSteps(
       value["steps"] ?? value["suggestedSteps"] ?? value["nextSteps"],
     ),
@@ -129,6 +149,10 @@ function parseMarkdownAssessment(
     confidence: normalizeConfidence(confidenceText),
     source: "markdown",
     summary,
+    requestPurpose: labelValue(
+      raw,
+      ["what the request does", "request purpose", "وظيفة الطلب"].join("|"),
+    ),
     explanation: raw,
     evidence: {
       supporting: sectionItems(raw, [
@@ -150,15 +174,21 @@ function parseMarkdownAssessment(
       ]),
     },
     observations: sectionItems(raw, ["observations", "findings", "ملاحظات"]),
+    assumptions: sectionItems(raw, ["assumptions", "افتراضات"]),
+    reportBack: sectionItems(raw, [
+      "what to report back",
+      "report back",
+      "ما يجب إرساله",
+    ]),
     steps: sectionItems(raw, [
       "suggested steps",
       "next steps",
       "الخطوات المقترحة",
       "الخطوات التالية",
-    ]).map((details, index) => ({
+    ]).map((item, index) => ({
       order: index + 1,
-      title: truncate(details, 72),
-      details,
+      title: truncate(item.detail, 72),
+      details: item.detail,
       manual: true,
     })),
     followUpQuestions: unique(
@@ -202,11 +232,15 @@ function fallbackAnalysis(raw: string, taskMode: TaskMode): AnalysisResult {
       supporting: [],
       contradicting: [],
       missing: [
-        "The response did not include a readable structured verdict and confidence score. Review the full answer or ask the assistant to reassess it.",
+        {
+          detail:
+            "The response did not include a readable structured verdict and confidence score. Review the full answer or ask the assistant to reassess it.",
+          evidenceType: "inferred",
+        },
       ],
-      manualVerification,
+      manualVerification: toItems(manualVerification),
     },
-    observations: unique(bullets).slice(0, 6),
+    observations: toItems(unique(bullets).slice(0, 6)),
     steps: unique(stepSource)
       .slice(0, 6)
       .map((details, index) => ({
@@ -284,8 +318,13 @@ function normalizeVerdict(value: unknown): Verdict {
     /غير_صحيحة|إيجابي_كاذب/.test(normalized)
   )
     return "likely_false_positive";
+  if (/^not_(supported|applicable)$|^unsupported$/.test(normalized))
+    return "not_supported";
+  if (/^informational$|^info$/.test(normalized)) return "informational";
+  if (/^likely_vulnerable$|^potentially_vulnerable$/.test(normalized))
+    return "likely_vulnerable";
   if (
-    /^(likely_)?valid$|^true_positive$|^vulnerable$/.test(normalized) ||
+    /^(likely_)?valid$|^true_positive$|^confirmed$/.test(normalized) ||
     /مرجح_صحتها|صحيحة|ثغرة/.test(normalized)
   )
     return "likely_valid";
@@ -323,6 +362,11 @@ function normalizeSteps(value: unknown): AnalysisResult["steps"] {
           firstString(step, ["title", "name"]) ||
           truncate(details || `Step ${index + 1}`, 72),
         details,
+        expectedResults: firstStrings(step, [
+          "expectedResults",
+          "expected_results",
+        ]),
+        reportBack: firstStrings(step, ["reportBack", "report_back"]),
         manual: step["manual"] !== false,
       };
     })
@@ -337,9 +381,9 @@ function labelValue(raw: string, labels: string): string {
   return match?.[1]?.trim().replace(/\*\*$/g, "") ?? "";
 }
 
-function sectionItems(raw: string, headings: string[]): string[] {
+function sectionItems(raw: string, headings: string[]): AnalysisItem[] {
   const lines = raw.split(/\r?\n/);
-  const items: string[] = [];
+  const items: AnalysisItem[] = [];
   let collecting = false;
   for (const source of lines) {
     const line = source.trim();
@@ -356,9 +400,10 @@ function sectionItems(raw: string, headings: string[]): string[] {
     if (collecting && /^#{1,6}\s+|^\*\*[^*]+\*\*:?$/.test(line)) break;
     if (!collecting) continue;
     const item = /^(?:[-*+]|\d+[.)])\s+(.+)$/.exec(line)?.[1];
-    if (item !== undefined && item.length > 0) items.push(item.trim());
+    if (item !== undefined && item.length > 0)
+      items.push({ detail: item.trim() });
   }
-  return unique(items).slice(0, 12);
+  return uniqueItems(items).slice(0, 12);
 }
 
 function hasAnalysisFields(value: Record<string, unknown>): boolean {
@@ -370,6 +415,10 @@ function hasAnalysisFields(value: Record<string, unknown>): boolean {
     "observations",
     "steps",
     "assessment",
+    "requestPurpose",
+    "assumptions",
+    "other1",
+    "other2",
   ].some((key) => key in value);
 }
 
@@ -425,6 +474,110 @@ function firstStrings(
     if (result.length > 0) return result;
   }
   return fallback;
+}
+
+function firstItems(
+  value: Record<string, unknown>,
+  keys: string[],
+  fallback: AnalysisItem[] = [],
+): AnalysisItem[] {
+  for (const key of keys) {
+    const result = analysisItems(value[key]);
+    if (result.length > 0) return result;
+  }
+  return fallback;
+}
+
+function analysisItems(value: unknown): AnalysisItem[] {
+  if (Array.isArray(value)) {
+    return uniqueItems(
+      value.flatMap((entry) => {
+        if (typeof entry === "string") return [{ detail: entry }];
+        const item = recordValue(entry);
+        const detail = firstString(item, [
+          "detail",
+          "text",
+          "description",
+          "value",
+        ]);
+        if (detail.length === 0) return [];
+        const evidenceType = item["evidenceType"] ?? item["evidence_type"];
+        const severity = item["severity"];
+        return [
+          {
+            title: firstString(item, ["title", "name"]) || undefined,
+            detail,
+            source: firstString(item, ["source", "location"]) || undefined,
+            evidenceType: isEvidenceType(evidenceType)
+              ? evidenceType
+              : undefined,
+            severity: isSeverity(severity) ? severity : undefined,
+          },
+        ];
+      }),
+    );
+  }
+  if (typeof value === "string") return toItems(strings(value));
+  return [];
+}
+
+function normalizeExtraSections(
+  value: Record<string, unknown>,
+): AnalysisExtraSection[] {
+  const sections: AnalysisExtraSection[] = [];
+  for (const id of ["other1", "other2"] as const) {
+    const rawSection = value[id];
+    const record = recordValue(rawSection);
+    const items =
+      Object.keys(record).length > 0
+        ? analysisItems(
+            record["items"] ?? record["content"] ?? record["details"],
+          )
+        : analysisItems(rawSection);
+    if (items.length === 0) continue;
+    sections.push({
+      id,
+      title:
+        firstString(record, ["title", "name"]) ||
+        (id === "other1" ? "Other 1" : "Other 2"),
+      items,
+    });
+  }
+  return sections;
+}
+
+function toItems(values: string[]): AnalysisItem[] {
+  return values.map((detail) => ({ detail }));
+}
+
+function uniqueItems(items: AnalysisItem[]): AnalysisItem[] {
+  const seen = new Set<string>();
+  return items.filter((item) => {
+    const key = `${item.title ?? ""}\u0000${item.detail}`.trim();
+    if (item.detail.trim().length === 0 || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+function isEvidenceType(
+  value: unknown,
+): value is NonNullable<AnalysisItem["evidenceType"]> {
+  return (
+    value === "direct" || value === "inferred" || value === "user_supplied"
+  );
+}
+
+function isSeverity(
+  value: unknown,
+): value is NonNullable<AnalysisItem["severity"]> {
+  return (
+    value === "info" ||
+    value === "low" ||
+    value === "medium" ||
+    value === "high" ||
+    value === "critical"
+  );
 }
 
 function strings(value: unknown): string[] {

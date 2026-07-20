@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.5.1] — 2026-07-20
+
+- Replace the fixed evidence matrix with one stable 12-column card renderer
+  whose optional sections appear only when populated.
+- Add structured request-purpose, assumptions, report-back, item provenance,
+  severity, expected-result, and manual-step data across every provider.
+- Add optional `other1` and `other2` fallback sections; empty sections never
+  render and the model cannot control presentation or layout.
+- Add responsive card sizing, four-item previews, Show more/less controls, and
+  direct follow-up actions for manual steps and requested results.
+- Separate `displayAnswer` from the nested `analysis` object so provider JSON
+  remains out of Chat while the side panel receives structured data.
+
 ## [0.5.0] — 2026-07-20
 
 - Parse assessments from `analysis_json`, ordinary JSON fences, embedded or
