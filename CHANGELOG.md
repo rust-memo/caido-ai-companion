@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.1] — 2026-07-20
+
+- Force readable dark colors for every select dropdown and option in Caido.
+- Reduce the header, navigation, toolbar controls, and composer footprint.
+- Fix cloud Send requiring two clicks by mounting the confirmation dialog
+  inside the plugin, correcting its prefixed styles, and locking concurrent
+  submissions until the first Send flow finishes.
+
 ## [0.4.0] — 2026-07-20
 
 - Rebuild the Chat workspace to match the supplied enhanced UI reference:

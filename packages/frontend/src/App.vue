@@ -218,23 +218,23 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 18px;
-  min-height: 66px;
-  padding: 0 24px;
+  gap: 13px;
+  min-height: 50px;
+  padding: 0 18px;
   border-bottom: 1px solid var(--ai-border, #30363d);
   background: linear-gradient(180deg, #090e14, #080c12);
 }
 .ai-companion-title {
-  font-size: 1.12rem;
+  font-size: 0.98rem;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 9px;
   margin: 0;
   font-weight: 600;
 }
 .ai-companion-orb {
-  width: 30px;
-  height: 30px;
+  width: 23px;
+  height: 23px;
   border-radius: 50%;
   background:
     radial-gradient(circle at 65% 25%, #f4a7ff 0 5%, transparent 24%),
@@ -246,23 +246,23 @@ onUnmounted(() => {
 }
 .header-separator {
   width: 1px;
-  height: 30px;
+  height: 24px;
   background: var(--ai-border, #30363d);
 }
 .ai-companion-tabs {
   display: flex;
   align-self: stretch;
-  gap: 8px;
+  gap: 3px;
 }
 .ai-companion-tab {
   position: relative;
   border: 0;
   background: transparent;
   color: var(--ai-muted, #8b949e);
-  padding: 0 18px;
+  padding: 0 13px;
   border-radius: 0;
   cursor: pointer;
-  font-size: 0.85rem;
+  font-size: 0.78rem;
   transition:
     background 120ms ease,
     color 120ms ease;

@@ -194,7 +194,7 @@
             v-model="draft"
             placeholder="Describe what the AI Companion should do…"
             :disabled="sending"
-            rows="3"
+            rows="2"
             @input="invalidatePreview"
             @keydown.meta.enter.prevent="sendMessage"
           />
@@ -750,6 +750,7 @@ async function previewOutbound(): Promise<void> {
 }
 
 async function sendMessage(): Promise<void> {
+  if (sending.value) return;
   const text = draft.value.trim();
   if (text.length === 0 && attachments.value.length === 0) return;
   if (selectedHealth.value?.available === false) {
@@ -758,18 +759,22 @@ async function sendMessage(): Promise<void> {
       "Install and configure this provider first.";
     return;
   }
-  let previewConfirmed =
-    provider.value === "OLLAMA" ||
-    settings.value?.requireCloudPreview === false ||
-    (previewSignature.value === outboundSignature() &&
-      outboundPreview.value?.previewToken !== undefined);
-  if (
-    provider.value !== "OLLAMA" &&
-    settings.value?.requireCloudPreview !== false &&
-    !previewConfirmed
-  ) {
-    try {
-      await previewOutbound();
+  sending.value = true;
+  let retry = false;
+  try {
+    let previewConfirmed =
+      provider.value === "OLLAMA" ||
+      settings.value?.requireCloudPreview === false;
+    if (
+      provider.value !== "OLLAMA" &&
+      settings.value?.requireCloudPreview !== false
+    ) {
+      if (
+        previewSignature.value !== outboundSignature() ||
+        outboundPreview.value?.previewToken === undefined
+      ) {
+        await previewOutbound();
+      }
       const preview = outboundPreview.value;
       const accepted = await confirm({
         title: "Review cloud payload",
@@ -779,13 +784,7 @@ async function sendMessage(): Promise<void> {
       });
       if (!accepted.confirmed) return;
       previewConfirmed = true;
-    } catch (error) {
-      notice.value = `Preview failed: ${safeMessage(error)}`;
-      return;
     }
-  }
-  sending.value = true;
-  try {
     const current = await ensureSession(text);
     if (
       current.provider !== provider.value ||
@@ -829,9 +828,10 @@ async function sendMessage(): Promise<void> {
       confirmLabel: "Retry",
       cancelLabel: "Dismiss",
     });
-    if (accepted.confirmed) void sendMessage();
+    retry = accepted.confirmed;
   } finally {
     sending.value = false;
+    if (retry) window.setTimeout(() => void sendMessage(), 0);
   }
 }
 
@@ -966,7 +966,7 @@ onMounted(async () => {
 }
 .chat-toolbar {
   border-bottom: 1px solid var(--ai-border, #30363d);
-  padding: 14px 20px;
+  padding: 9px 16px;
   background: rgba(8, 13, 19, 0.96);
 }
 .chat-toolbar-row {
@@ -977,17 +977,30 @@ onMounted(async () => {
 }
 .chat-select,
 .chat-button {
-  min-height: 40px;
+  min-height: 34px;
   background: linear-gradient(180deg, #121923, #0e151e);
   color: var(--ai-text, #e6edf3);
   border: 1px solid #293545;
   border-radius: 7px;
-  padding: 7px 14px;
-  font-size: 0.85rem;
+  padding: 5px 11px;
+  font-size: 0.78rem;
   cursor: pointer;
   transition:
     background 120ms ease,
     border 120ms ease;
+}
+.chat-select {
+  color-scheme: dark;
+  background-color: #101823 !important;
+  color: #e7edf5 !important;
+}
+.chat-select option,
+.chat-select optgroup {
+  background: #101823 !important;
+  color: #e7edf5 !important;
+}
+.chat-select option:disabled {
+  color: #69788a !important;
 }
 .chat-button:hover {
   border-color: #3e6798;
@@ -1466,10 +1479,10 @@ onMounted(async () => {
   color: var(--ai-muted, #8b949e);
 }
 .chat-input {
-  margin: 0 16px 16px;
+  margin: 0 12px 12px;
   border: 1px solid #2f81f7;
   border-radius: 10px;
-  padding: 11px 12px;
+  padding: 8px 10px;
   background: linear-gradient(180deg, #0d141d, #0a1017);
   box-shadow: 0 0 0 1px rgba(47, 129, 247, 0.08);
 }
@@ -1477,10 +1490,11 @@ onMounted(async () => {
   width: 100%;
   background: var(--ai-surface, #161b22);
   color: var(--ai-text, #e6edf3);
-  min-height: 72px;
+  min-height: 46px;
+  max-height: 120px;
   border: 0;
   border-radius: 0;
-  padding: 2px 3px 10px;
+  padding: 2px 3px 5px;
   outline: none;
   background: transparent;
   resize: vertical;
@@ -1500,8 +1514,8 @@ onMounted(async () => {
 .composer-tool {
   display: grid;
   place-items: center;
-  width: 31px;
-  height: 31px;
+  width: 27px;
+  height: 27px;
   border: 1px solid #2c3948;
   border-radius: 6px;
   background: #0d151f;
@@ -1512,7 +1526,7 @@ onMounted(async () => {
   margin-left: 4px;
 }
 .send-button {
-  min-width: 112px;
+  min-width: 92px;
   font-weight: 700;
 }
 .action-card {

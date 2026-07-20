@@ -102,10 +102,12 @@ function fallback(options: ConfirmOptions): Promise<ConfirmResult> {
     buttons.appendChild(confirmButton);
     card.appendChild(buttons);
     overlay.appendChild(card);
-    document.body.appendChild(overlay);
+    const host =
+      document.getElementById("plugin--caido-ai-companion") ?? document.body;
+    host.appendChild(overlay);
     function cleanup(): void {
       try {
-        document.body.removeChild(overlay);
+        host.removeChild(overlay);
       } catch {
         /* noop */
       }
