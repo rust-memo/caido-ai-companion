@@ -1,5 +1,6 @@
 import type { AdapterResult, ProviderAdapter } from "./adapters/types";
 import { parseAnalysisOutput } from "./analysis";
+import { STRUCTURED_ANALYSIS_CONTRACT } from "./identity";
 import { Redactor } from "./redactor";
 import type { CompanionStore } from "./store";
 import type {
@@ -118,7 +119,7 @@ export class Orchestrator {
         model: selectedModel,
         cloudOnly: adapterHealth.cloudOnly,
         timeoutSeconds,
-        assistantInstructions: settings.assistantInstructions,
+        assistantInstructions: `${settings.assistantInstructions}\n\n${STRUCTURED_ANALYSIS_CONTRACT}`,
         history,
       };
       const inputBytes = contextByteLength(turnContext);

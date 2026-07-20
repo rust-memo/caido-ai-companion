@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.4.3] — 2026-07-20
+
+- Give the Analysis results workspace its own reliable scroll viewport while
+  keeping the header and action buttons visible.
+- Fix expanded analysis sizing and stacking on desktop and narrow layouts.
+- Add an always-visible close control and Escape-key support for expanded mode.
+
+## [0.4.2] — 2026-07-20
+
+- Rebuild the analysis workspace as a compact evidence matrix matching the
+  supplied side-panel reference.
+- Add Open analysis controls per assistant response and an expand/restore
+  workspace button.
+- Turn suggested steps, manual checks, and follow-up questions into safe
+  composer actions tied to the selected response.
+- Strengthen the structured-analysis contract to prohibit invented evidence
+  and require scoped, manually verifiable next steps.
+- Produce an explicitly inconclusive, zero-confidence fallback workspace when
+  a provider returns plain text instead of structured analysis.
+
 ## [0.4.1] — 2026-07-20
 
 - Force readable dark colors for every select dropdown and option in Caido.

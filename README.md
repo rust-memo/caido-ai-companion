@@ -5,7 +5,7 @@ back-ends — a local **Ollama** instance, **Codex CLI**, **Qwen Code**, and
 **OpenClaude** — inside Caido's UI with strict redaction and single-flight
 turn management.
 
-> **Status:** 0.4.1 — preview. Use in a lab environment first; the web-clip
+> **Status:** 0.4.3 — preview. Use in a lab environment first; the web-clip
 > hardening is not a substitute for a properly scoped Caido workflow.
 
 ---

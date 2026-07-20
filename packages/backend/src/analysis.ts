@@ -6,7 +6,8 @@ export function parseAnalysisOutput(
 ): { answer: string; analysis?: AnalysisResult } {
   const fenced = /```analysis_json\s*([\s\S]*?)```/i.exec(raw);
   const candidate = fenced?.[1] ?? (raw.trim().startsWith("{") ? raw : "");
-  if (candidate.length === 0) return { answer: raw };
+  if (candidate.length === 0)
+    return { answer: raw, analysis: fallbackAnalysis(raw, taskMode) };
   try {
     const value = JSON.parse(candidate) as Record<string, unknown>;
     const answer =
@@ -53,8 +54,74 @@ export function parseAnalysisOutput(
       },
     };
   } catch {
-    return { answer: raw };
+    return { answer: raw, analysis: fallbackAnalysis(raw, taskMode) };
   }
+}
+
+function fallbackAnalysis(raw: string, taskMode: TaskMode): AnalysisResult {
+  const lines = raw
+    .replace(/```[a-z0-9_-]*\s*/gi, "")
+    .replace(/```/g, "")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const contentLines = lines.filter((line) => !/^#{1,6}\s+/.test(line));
+  const bullets = contentLines
+    .map((line) => /^[-*+]\s+(.+)$/.exec(line)?.[1])
+    .filter((line): line is string => line !== undefined);
+  const numbered = contentLines
+    .map((line) => /^\d+[.)]\s+(.+)$/.exec(line)?.[1])
+    .filter((line): line is string => line !== undefined);
+  const manualPattern =
+    /\b(test|verify|check|confirm|replay|compare|send|try|inspect)\b|اختبر|تحقق|تأكد|أعد|قارن|جرّب|افحص/i;
+  const manualVerification = unique(
+    [...numbered, ...bullets].filter((line) => manualPattern.test(line)),
+  ).slice(0, 6);
+  const stepSource = numbered.length > 0 ? numbered : manualVerification;
+  const questions = unique(
+    contentLines
+      .filter((line) => line.endsWith("?") || line.endsWith("؟"))
+      .map((line) => line.replace(/^[-*+]\s+/, "")),
+  ).slice(0, 3);
+  const summarySource =
+    contentLines.find(
+      (line) => !/^[-*+]\s+/.test(line) && !/^\d+[.)]\s+/.test(line),
+    ) ?? "The assistant returned an unstructured response.";
+  const summary = truncate(summarySource.replace(/^#{1,6}\s+/, ""), 320);
+  return {
+    taskMode,
+    verdict: "inconclusive",
+    confidence: 0,
+    summary,
+    explanation: raw,
+    evidence: {
+      supporting: [],
+      contradicting: [],
+      missing: [
+        "The response did not include a validated structured verdict; review the full answer and collect manual evidence.",
+      ],
+      manualVerification,
+    },
+    observations: unique(bullets).slice(0, 6),
+    steps: unique(stepSource)
+      .slice(0, 6)
+      .map((details, index) => ({
+        order: index + 1,
+        title: truncate(details, 72),
+        details,
+        manual: true,
+      })),
+    followUpQuestions: questions,
+    raw,
+  };
+}
+
+function unique(values: string[]): string[] {
+  return [...new Set(values.map((value) => value.trim()).filter(Boolean))];
+}
+
+function truncate(value: string, max: number): string {
+  return value.length <= max ? value : `${value.slice(0, max - 1)}…`;
 }
 
 function recordValue(value: unknown): Record<string, unknown> {

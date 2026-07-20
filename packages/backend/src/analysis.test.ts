@@ -12,4 +12,18 @@ describe("structured analysis output", () => {
     expect(parsed.analysis?.verdict).toBe("inconclusive");
     expect(parsed.analysis?.steps?.[0]?.title).toBe("Replay");
   });
+
+  it("creates an honest side-panel fallback for an unstructured answer", () => {
+    const parsed = parseAnalysisOutput(
+      "The evidence is not sufficient yet.\n\n- The response returned 200.\n1. Replay the request with a different account ID.\nWhat status code came back?",
+      "SECURITY_REVIEW",
+    );
+    expect(parsed.answer).toContain("not sufficient");
+    expect(parsed.analysis?.verdict).toBe("inconclusive");
+    expect(parsed.analysis?.confidence).toBe(0);
+    expect(parsed.analysis?.steps?.[0]?.details).toContain("Replay");
+    expect(parsed.analysis?.evidence.missing[0]).toContain(
+      "structured verdict",
+    );
+  });
 });

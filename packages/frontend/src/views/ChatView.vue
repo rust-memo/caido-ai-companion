@@ -186,6 +186,14 @@
               >
                 {{ Math.round(m.metadata.durationMs / 100) / 10 }}s
               </span>
+              <button
+                v-if="m.metadata.finding !== undefined"
+                class="open-analysis-button"
+                type="button"
+                @click="openAnalysis(m.id)"
+              >
+                Open analysis →
+              </button>
             </footer>
           </article>
         </main>
@@ -236,153 +244,197 @@
           </div>
         </form>
       </section>
-      <aside class="analysis-panel">
+      <aside
+        ref="analysisEl"
+        class="analysis-panel"
+        :class="{ expanded: analysisExpanded }"
+      >
         <header class="analysis-header">
           <div>
             <span class="analysis-eyebrow">LIVE WORKSPACE</span>
             <h3>Analysis results</h3>
           </div>
-          <span v-if="latestAnalysis !== undefined" class="status-dot" />
-        </header>
-        <template v-if="latestAnalysis !== undefined">
-          <div
-            class="analysis-verdict"
-            :class="verdictClass(latestAnalysis.verdict)"
-          >
-            <div>
-              <span class="analysis-eyebrow">VERDICT</span>
-              <strong>{{ verdictLabel(latestAnalysis.verdict) }}</strong>
-            </div>
-            <div class="confidence-ring">{{ latestAnalysis.confidence }}%</div>
-          </div>
-          <p class="analysis-summary" dir="auto">
-            {{ latestAnalysis.summary }}
-          </p>
-          <section v-if="latestAnalysis.observations?.length">
-            <h4>Observations</h4>
-            <ul>
-              <li v-for="item in latestAnalysis.observations" :key="item">
-                {{ item }}
-              </li>
-            </ul>
-          </section>
-          <div class="evidence-grid">
-            <section
-              v-if="latestAnalysis.evidence.supporting.length"
-              class="evidence-card positive"
-            >
-              <h4>Supporting evidence</h4>
-              <ul>
-                <li
-                  v-for="item in latestAnalysis.evidence.supporting"
-                  :key="item"
-                >
-                  {{ item }}
-                </li>
-              </ul>
-            </section>
-            <section
-              v-if="latestAnalysis.evidence.contradicting.length"
-              class="evidence-card negative"
-            >
-              <h4>Contradicting evidence</h4>
-              <ul>
-                <li
-                  v-for="item in latestAnalysis.evidence.contradicting"
-                  :key="item"
-                >
-                  {{ item }}
-                </li>
-              </ul>
-            </section>
-            <section
-              v-if="latestAnalysis.evidence.missing.length"
-              class="evidence-card warning"
-            >
-              <h4>Missing evidence</h4>
-              <ul>
-                <li v-for="item in latestAnalysis.evidence.missing" :key="item">
-                  {{ item }}
-                </li>
-              </ul>
-            </section>
-          </div>
-          <section v-if="latestAnalysis.steps?.length">
-            <h4>Ordered steps</h4>
-            <article
-              v-for="step in latestAnalysis.steps"
-              :key="`${step.order}:${step.title}`"
-              class="analysis-step"
-            >
-              <strong>{{ step.order }}. {{ step.title }}</strong>
-              <p>{{ step.details }}</p>
-              <button
-                class="chat-button ghost"
-                type="button"
-                @click="
-                  followUp(
-                    `I completed or want to discuss step ${step.order}: ${step.title}. ${step.details}`,
-                  )
-                "
-              >
-                Follow up
-              </button>
-            </article>
-          </section>
-          <section v-if="latestAnalysis.evidence.manualVerification.length">
-            <h4>Manual checks</h4>
-            <ul>
-              <li
-                v-for="item in latestAnalysis.evidence.manualVerification"
-                :key="item"
-              >
-                {{ item }}
-                <button
-                  class="link-button"
-                  type="button"
-                  @click="
-                    followUp(`Manual check result for: ${item}\nResult: `)
-                  "
-                >
-                  send result
-                </button>
-              </li>
-            </ul>
-          </section>
-          <section v-if="latestAnalysis.followUpQuestions?.length">
-            <h4>Follow-up</h4>
+          <div class="analysis-header-actions">
+            <span v-if="latestAnalysis !== undefined" class="status-dot" />
             <button
-              v-for="item in latestAnalysis.followUpQuestions"
-              :key="item"
-              class="analysis-question"
+              class="expand-analysis"
               type="button"
-              @click="followUp(item)"
+              :title="analysisExpanded ? 'Restore panel' : 'Expand analysis'"
+              :aria-label="
+                analysisExpanded ? 'Restore analysis panel' : 'Expand analysis'
+              "
+              :aria-pressed="analysisExpanded"
+              @click="toggleAnalysisExpanded"
             >
-              {{ item }}
+              {{ analysisExpanded ? "×" : "↗" }}
             </button>
+          </div>
+        </header>
+        <div ref="analysisScrollEl" class="analysis-scroll" tabindex="0">
+          <template v-if="latestAnalysis !== undefined">
+            <div
+              class="analysis-verdict"
+              :class="verdictClass(latestAnalysis.verdict)"
+            >
+              <div class="confidence-ring">
+                {{
+                  latestAnalysis.confidence > 0
+                    ? `${latestAnalysis.confidence}%`
+                    : "—"
+                }}
+              </div>
+              <div class="verdict-copy">
+                <span class="analysis-eyebrow">ASSESSMENT</span>
+                <strong>{{ verdictLabel(latestAnalysis.verdict) }}</strong>
+                <span>Confidence</span>
+              </div>
+              <p dir="auto">{{ latestAnalysis.summary }}</p>
+            </div>
+            <div class="analysis-matrix">
+              <section class="analysis-row">
+                <h4><span class="row-icon">▤</span> Summary</h4>
+                <p dir="auto">{{ latestAnalysis.summary }}</p>
+              </section>
+              <section class="analysis-row">
+                <h4><span class="row-icon">◉</span> Observations</h4>
+                <ul v-if="latestAnalysis.observations?.length">
+                  <li v-for="item in latestAnalysis.observations" :key="item">
+                    {{ item }}
+                  </li>
+                </ul>
+                <p v-else class="empty-evidence">
+                  No direct observations were extracted.
+                </p>
+              </section>
+              <section class="analysis-row supporting-row">
+                <h4><span class="row-icon">✓</span> Supporting evidence</h4>
+                <ul v-if="latestAnalysis.evidence.supporting.length">
+                  <li
+                    v-for="item in latestAnalysis.evidence.supporting"
+                    :key="item"
+                  >
+                    {{ item }}
+                  </li>
+                </ul>
+                <p v-else class="empty-evidence">
+                  No supporting evidence supplied.
+                </p>
+              </section>
+              <section class="analysis-row contradicting-row">
+                <h4><span class="row-icon">◇</span> Contradicting evidence</h4>
+                <ul v-if="latestAnalysis.evidence.contradicting.length">
+                  <li
+                    v-for="item in latestAnalysis.evidence.contradicting"
+                    :key="item"
+                  >
+                    {{ item }}
+                  </li>
+                </ul>
+                <p v-else class="empty-evidence">
+                  No contradicting evidence supplied.
+                </p>
+              </section>
+              <section
+                v-if="latestAnalysis.evidence.missing.length"
+                class="analysis-row missing-row"
+              >
+                <h4><span class="row-icon">!</span> Missing evidence</h4>
+                <ul>
+                  <li
+                    v-for="item in latestAnalysis.evidence.missing"
+                    :key="item"
+                  >
+                    {{ item }}
+                  </li>
+                </ul>
+              </section>
+              <section class="analysis-row steps-row">
+                <h4><span class="row-icon">➤</span> Suggested steps</h4>
+                <ol v-if="latestAnalysis.steps?.length">
+                  <li
+                    v-for="step in latestAnalysis.steps"
+                    :key="`${step.order}:${step.title}`"
+                  >
+                    <button
+                      class="row-follow-up"
+                      type="button"
+                      @click="
+                        followUpForStep(step.order, step.title, step.details)
+                      "
+                    >
+                      <strong>{{ step.title }}</strong>
+                      <span>{{ step.details }}</span>
+                    </button>
+                  </li>
+                </ol>
+                <p v-else class="empty-evidence">
+                  Ask the assistant for ordered next steps.
+                </p>
+              </section>
+              <section class="analysis-row manual-row">
+                <h4><span class="row-icon">⌕</span> Manual checks</h4>
+                <ul v-if="latestAnalysis.evidence.manualVerification.length">
+                  <li
+                    v-for="item in latestAnalysis.evidence.manualVerification"
+                    :key="item"
+                  >
+                    <button
+                      class="row-follow-up"
+                      type="button"
+                      @click="
+                        followUp(`Manual check result for: ${item}\nResult: `)
+                      "
+                    >
+                      {{ item }}
+                      <span class="inline-action">send result →</span>
+                    </button>
+                  </li>
+                </ul>
+                <p v-else class="empty-evidence">
+                  No manual checks were supplied.
+                </p>
+              </section>
+              <section class="analysis-row follow-up-row">
+                <h4><span class="row-icon">?</span> Follow-up question</h4>
+                <div v-if="latestAnalysis.followUpQuestions?.length">
+                  <button
+                    v-for="item in latestAnalysis.followUpQuestions"
+                    :key="item"
+                    class="row-follow-up question"
+                    type="button"
+                    @click="followUp(item)"
+                  >
+                    {{ item }}
+                  </button>
+                </div>
+                <p v-else class="empty-evidence">
+                  No follow-up question was supplied.
+                </p>
+              </section>
+            </div>
+          </template>
+          <p v-else class="dim">
+            Structured findings, steps, and manual checks will appear here.
+          </p>
+          <section v-if="sessionAttachments.length > 0">
+            <h4>Session traffic</h4>
+            <details
+              v-for="attachment in sessionAttachments"
+              :key="attachment.id"
+              class="session-attachment"
+            >
+              <summary>
+                {{ attachment.kind }} ·
+                {{ attachment.method || attachment.status || "HTTP" }} ·
+                {{ attachment.requestId }}
+              </summary>
+              <pre>{{ attachment.redactedPreview }}</pre>
+              <span class="dim">
+                {{ attachment.redactionSummary.total }} secret(s) redacted
+              </span>
+            </details>
           </section>
-        </template>
-        <p v-else class="dim">
-          Structured findings, steps, and manual checks will appear here.
-        </p>
-        <section v-if="sessionAttachments.length > 0">
-          <h4>Session traffic</h4>
-          <details
-            v-for="attachment in sessionAttachments"
-            :key="attachment.id"
-            class="session-attachment"
-          >
-            <summary>
-              {{ attachment.kind }} ·
-              {{ attachment.method || attachment.status || "HTTP" }} ·
-              {{ attachment.requestId }}
-            </summary>
-            <pre>{{ attachment.redactedPreview }}</pre>
-            <span class="dim">
-              {{ attachment.redactionSummary.total }} secret(s) redacted
-            </span>
-          </details>
-        </section>
+        </div>
         <footer class="analysis-actions">
           <button
             class="analysis-action"
@@ -433,7 +485,7 @@ import type {
   TaskMode,
   Verdict,
 } from "backend/src/types";
-import { computed, nextTick, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 
 import SafeMarkdown from "../components/SafeMarkdown.vue";
 import { useConfirm } from "../plugins/confirm";
@@ -491,6 +543,10 @@ const sessionAttachments = ref<Attachment[]>([]);
 const sending = ref<boolean>(false);
 const fileInput = ref<HTMLInputElement>();
 const scrollEl = ref<HTMLElement>();
+const analysisEl = ref<HTMLElement>();
+const analysisScrollEl = ref<HTMLElement>();
+const analysisExpanded = ref<boolean>(false);
+const selectedAnalysisMessageId = ref<string | undefined>(undefined);
 const activeSessionId = ref<string | undefined>(sessionId);
 const loadedSession = ref<SessionSummary | undefined>(undefined);
 const settings = ref<CompanionSettings | undefined>(undefined);
@@ -522,13 +578,17 @@ const modelOptionsForSelected = computed(() => {
     ).values(),
   ];
 });
-const latestAnalysis = computed(
-  () =>
-    [...messages.value]
-      .reverse()
-      .find((message) => message.metadata?.finding !== undefined)?.metadata
-      ?.finding,
-);
+const latestAnalysis = computed(() => {
+  const selected = messages.value.find(
+    (message) => message.id === selectedAnalysisMessageId.value,
+  );
+  if (selected?.metadata?.finding !== undefined)
+    return selected.metadata.finding;
+  return [...messages.value]
+    .reverse()
+    .find((message) => message.metadata?.finding !== undefined)?.metadata
+    ?.finding;
+});
 
 const selectedHealth = computed(() =>
   capabilities.value?.providers.find(
@@ -575,6 +635,31 @@ function verdictClass(verdict: Verdict): string {
   if (verdict === "likely_valid") return "valid";
   if (verdict === "likely_false_positive") return "false-positive";
   return "inconclusive";
+}
+
+function openAnalysis(messageId: string): void {
+  selectedAnalysisMessageId.value = messageId;
+  void nextTick(() => {
+    if (analysisEl.value === undefined) return;
+    analysisScrollEl.value?.scrollTo({ top: 0 });
+    if (window.innerWidth <= 850) {
+      analysisEl.value.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  });
+}
+
+function toggleAnalysisExpanded(): void {
+  analysisExpanded.value = !analysisExpanded.value;
+  void nextTick(() => analysisScrollEl.value?.focus({ preventScroll: true }));
+}
+
+function closeAnalysisOnEscape(event: KeyboardEvent): void {
+  if (event.key !== "Escape" || !analysisExpanded.value) return;
+  analysisExpanded.value = false;
+}
+
+function followUpForStep(order: number, title: string, details: string): void {
+  followUp(`Step ${order}: ${title}\n${details}\n\nResult / notes: `);
 }
 
 async function copyMessage(message: ChatMessage): Promise<void> {
@@ -881,12 +966,16 @@ async function loadSession(id: string): Promise<void> {
     loadedSession.value = undefined;
     messages.value = [];
     sessionAttachments.value = [];
+    selectedAnalysisMessageId.value = undefined;
     return;
   }
   activeSessionId.value = id;
   loadedSession.value = detail.session;
   messages.value = detail.messages;
   sessionAttachments.value = detail.attachments;
+  selectedAnalysisMessageId.value = [...detail.messages]
+    .reverse()
+    .find((message) => message.metadata?.finding !== undefined)?.id;
   taskMode.value = detail.session.taskMode;
   provider.value = detail.session.provider;
   model.value = detail.session.model ?? "";
@@ -933,6 +1022,7 @@ async function applySavedDefaults(): Promise<void> {
 }
 
 onMounted(async () => {
+  window.addEventListener("keydown", closeAnalysisOnEscape);
   settings.value = await api.getSettings();
   provider.value = settings.value.defaultProvider;
   model.value = providerDefaultModel(provider.value);
@@ -954,10 +1044,15 @@ onMounted(async () => {
   if (queuedContext !== undefined) queueSelectedContext(queuedContext);
   scrollToBottom();
 });
+
+onUnmounted(() => {
+  window.removeEventListener("keydown", closeAnalysisOnEscape);
+});
 </script>
 
 <style scoped>
 .chat-root {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -1181,7 +1276,7 @@ onMounted(async () => {
   min-width: 0;
   min-height: 0;
   flex-direction: column;
-  overflow-y: auto;
+  overflow: hidden;
   border: 1px solid #2b3745;
   border-radius: 10px;
   padding: 16px 18px;
@@ -1192,6 +1287,47 @@ onMounted(async () => {
   );
   font-size: 0.8rem;
   user-select: text;
+}
+.analysis-panel.expanded {
+  position: absolute;
+  inset: 8px;
+  z-index: 50;
+  width: auto;
+  height: auto;
+  max-height: none;
+  border-color: #3b4c60;
+  background: #080e15;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.68);
+}
+.analysis-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  touch-action: pan-y;
+  padding: 0 7px 12px 0;
+}
+.analysis-scroll:focus {
+  outline: none;
+}
+.analysis-scroll::-webkit-scrollbar {
+  width: 10px;
+}
+.analysis-scroll::-webkit-scrollbar-track {
+  background: rgba(8, 13, 19, 0.45);
+  border-radius: 999px;
+}
+.analysis-scroll::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: #3a4c60;
+  background-clip: padding-box;
+}
+.analysis-scroll::-webkit-scrollbar-thumb:hover {
+  background: #526b86;
+  background-clip: padding-box;
 }
 .analysis-panel h3,
 .analysis-panel h4 {
@@ -1205,10 +1341,34 @@ onMounted(async () => {
 }
 .analysis-header {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   padding-bottom: 12px;
   border-bottom: 1px solid var(--ai-border, #30363d);
+}
+.analysis-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.expand-analysis {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid #344153;
+  border-radius: 6px;
+  background: #111923;
+  color: #d8e4f1;
+  font-size: 1rem;
+  cursor: pointer;
+}
+.expand-analysis:hover {
+  border-color: #4c9aff;
+  background: rgba(76, 154, 255, 0.1);
 }
 .analysis-header h3 {
   margin: 2px 0 0;
@@ -1229,9 +1389,10 @@ onMounted(async () => {
   box-shadow: 0 0 12px rgba(63, 185, 80, 0.8);
 }
 .analysis-verdict {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: auto minmax(120px, 0.45fr) minmax(180px, 1fr);
   align-items: center;
+  gap: 18px;
   margin-top: 14px;
   padding: 14px 16px;
   border: 1px solid rgba(210, 153, 34, 0.35);
@@ -1242,6 +1403,17 @@ onMounted(async () => {
   display: block;
   margin-top: 3px;
   font-size: 0.9rem;
+}
+.analysis-verdict > p {
+  margin: 0;
+  color: #c8d3df;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+.verdict-copy > span:last-child {
+  display: block;
+  margin-top: 3px;
+  color: var(--ai-muted, #8e9cad);
 }
 .analysis-verdict.valid {
   border-color: rgba(63, 185, 80, 0.45);
@@ -1260,6 +1432,106 @@ onMounted(async () => {
   border-radius: 50%;
   font-size: 0.72rem;
   font-weight: 700;
+}
+.analysis-matrix {
+  overflow: hidden;
+  margin-top: 10px;
+  border: 1px solid #2b3745;
+  border-radius: 9px;
+  background: rgba(8, 14, 21, 0.48);
+}
+.analysis-panel .analysis-row {
+  display: grid;
+  grid-template-columns: minmax(150px, 28%) minmax(0, 1fr);
+  margin: 0;
+  border-bottom: 1px solid #293544;
+}
+.analysis-panel .analysis-row:last-child {
+  border-bottom: 0;
+}
+.analysis-row > h4 {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 0;
+  padding: 12px;
+  border-right: 1px solid #293544;
+  color: #e7edf5;
+  line-height: 1.35;
+}
+.analysis-row > :not(h4) {
+  margin: 0;
+  padding: 10px 14px;
+}
+.analysis-row :is(ul, ol) {
+  padding-inline-start: 32px;
+}
+.analysis-row li {
+  margin: 3px 0;
+  color: #c1ccd8;
+  line-height: 1.45;
+}
+.row-icon {
+  display: inline-grid;
+  flex: 0 0 21px;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  border: 1px solid #687a90;
+  border-radius: 50%;
+  color: #a9b8ca;
+  font-size: 0.66rem;
+}
+.supporting-row .row-icon {
+  border-color: #3fb950;
+  color: #3fb950;
+}
+.contradicting-row .row-icon {
+  border-color: #f05b46;
+  color: #f05b46;
+}
+.missing-row .row-icon {
+  border-color: #d29922;
+  color: #d29922;
+}
+.steps-row .row-icon,
+.follow-up-row .row-icon {
+  border-color: #2f81f7;
+  color: #58a6ff;
+}
+.empty-evidence {
+  color: #788899;
+  font-style: italic;
+}
+.row-follow-up {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: #c8d3df;
+  padding: 2px 0;
+  text-align: inherit;
+  cursor: pointer;
+}
+.row-follow-up strong,
+.row-follow-up span {
+  display: block;
+}
+.row-follow-up strong {
+  color: #e7edf5;
+}
+.row-follow-up:hover,
+.row-follow-up:hover strong {
+  color: #79c0ff;
+}
+.row-follow-up.question {
+  padding: 3px 0;
+  line-height: 1.45;
+}
+.row-follow-up .inline-action {
+  display: inline;
+  margin-inline-start: 5px;
+  color: #58a6ff;
+  font-size: 0.68rem;
 }
 .analysis-summary {
   padding: 10px 11px;
@@ -1315,9 +1587,10 @@ onMounted(async () => {
 }
 .analysis-actions {
   display: flex;
+  flex: 0 0 auto;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: auto;
+  margin-top: 0;
   padding-top: 16px;
   border-top: 1px solid var(--ai-border, #30363d);
 }
@@ -1351,9 +1624,30 @@ onMounted(async () => {
     padding: 10px;
   }
   .analysis-panel {
-    overflow: visible;
+    min-height: 420px;
+    max-height: min(70vh, 720px);
+    overflow: hidden;
     border-top: 1px solid var(--ai-border, #30363d);
     border-left: 0;
+  }
+  .analysis-panel.expanded {
+    inset: 4px;
+    min-height: 0;
+    max-height: none;
+    border-left: 1px solid #3b4c60;
+  }
+  .analysis-verdict {
+    grid-template-columns: auto 1fr;
+  }
+  .analysis-verdict > p {
+    grid-column: 1 / -1;
+  }
+  .analysis-panel .analysis-row {
+    grid-template-columns: 1fr;
+  }
+  .analysis-row > h4 {
+    border-right: 0;
+    border-bottom: 1px solid rgba(41, 53, 68, 0.7);
   }
 }
 .chat-empty {
@@ -1465,6 +1759,19 @@ onMounted(async () => {
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
+}
+.open-analysis-button {
+  margin-left: auto;
+  border: 1px solid rgba(47, 129, 247, 0.5);
+  border-radius: 5px;
+  background: rgba(47, 129, 247, 0.08);
+  color: #79c0ff;
+  padding: 3px 7px;
+  font-size: 0.68rem;
+  cursor: pointer;
+}
+.open-analysis-button:hover {
+  background: rgba(47, 129, 247, 0.18);
 }
 .badge {
   display: inline-flex;
